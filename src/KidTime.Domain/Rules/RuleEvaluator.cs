@@ -1,3 +1,4 @@
+using System.Globalization;
 using KidTime.Domain.Localization;
 
 namespace KidTime.Domain.Rules;
@@ -205,6 +206,36 @@ public static class RuleEvaluator
     /// </summary>
     public static DateTime ToLocalTime(DateTimeOffset utcNow, string timeZoneId) =>
         TimeZoneInfo.ConvertTime(utcNow, ResolveTimeZone(timeZoneId)).DateTime;
+
+    /// <summary>
+    /// Today's hours as a 24-hour strip reads them: the windows standing for the device-local date
+    /// (a period in force replaces the weekly ones), the minute of the day the PC is standing at, and
+    /// the period's name and last date when one applies. The panel and the child's window both draw
+    /// from this, so they cannot disagree about what today looks like.
+    /// </summary>
+    public static DayScheduleOverview GetDayScheduleOverview(
+        WeeklySchedule schedule,
+        DateTimeOffset utcNow,
+        string timeZoneId)
+    {
+        var localNow = ToLocalTime(utcNow, timeZoneId);
+        var localDate = DateOnly.FromDateTime(localNow);
+        var period = schedule.OverrideOn(localDate);
+        var days = period?.Days ?? schedule.Days;
+        return new DayScheduleOverview(
+            days.Count > 0,
+            localNow.Hour * 60 + localNow.Minute,
+            days
+                .Where(day => day.Day == localDate.DayOfWeek)
+                .SelectMany(day => day.Windows)
+                .OrderBy(window => window.Start)
+                .Select(window => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{window.Start:HH':'mm}–{window.End:HH':'mm}"))
+                .ToList(),
+            period?.Name,
+            period?.EndDate);
+    }
 
     public static DateTimeOffset? FindCurrentAllowanceEndUtc(
         WeeklySchedule schedule,

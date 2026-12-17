@@ -1,0 +1,673 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:KidTime.Ui"
+        xmlns:local="using:KidTime.SessionAgent"
+        x:Class="KidTime.SessionAgent.StatusWindow"
+        Title="KidTime"
+        Width="940"
+        Height="680"
+        MinWidth="780"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="#F6F7F9"
+        RequestedThemeVariant="Light"
+        Icon="avares://KidTime.SessionAgent/KidTime.ico">
+    <!--
+        Every sentence on this window comes from AgentStrings and is written by ApplyLanguage;
+        the markup carries structure, colour and spacing only. The one literal is the product
+        name, which is not translated in any language.
+    -->
+    <Grid>
+        <Grid ColumnDefinitions="204,*">
+
+            <!-- Navigation rail -->
+            <Border Grid.Column="0"
+                    Background="#FFFFFF"
+                    BorderBrush="#E5E7EB"
+                    BorderThickness="0,0,1,0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <StackPanel Grid.Row="0" Margin="18,22,18,18" Spacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="11">
+                            <Border Width="38"
+                                    Height="38"
+                                    Background="#2563EB"
+                                    CornerRadius="11">
+                                <PathIcon Width="22"
+                                          Height="22"
+                                          Data="{x:Static ui:Icons.Shield}"
+                                          Foreground="#FFFFFF" />
+                            </Border>
+                            <TextBlock VerticalAlignment="Center"
+                                       FontSize="19"
+                                       FontWeight="Bold"
+                                       Foreground="#0F172A"
+                                       Text="KidTime" />
+                        </StackPanel>
+                        <ui:Pill x:Name="RailStatusPill" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Margin="12,4,12,0">
+                        <Button x:Name="TodayTabButton" Classes="nav active" Tag="Today">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Width="18" Height="18" Data="{x:Static ui:Icons.Today}" />
+                                <TextBlock x:Name="TodayTabText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="AppsTabButton" Classes="nav" Tag="Apps">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <PathIcon Width="18" Height="18" Data="{x:Static ui:Icons.Apps}" />
+                                <TextBlock x:Name="AppsTabText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                <ui:Pill x:Name="AppsCountPill" Grid.Column="2" Padding="8,1" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <!--
+                            Drawn only when the household actually has a DNS filter. A tab that
+                            opens on "nothing here" is worse than no tab, and most installations
+                            have no DNS server.
+                        -->
+                        <Button x:Name="InternetTabButton" Classes="nav" Tag="Internet" IsVisible="False">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Width="18" Height="18" Data="{x:Static ui:Icons.Internet}" />
+                                <TextBlock x:Name="InternetTabText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="StatusTabButton" Classes="nav" Tag="Status">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Width="18" Height="18" Data="{x:Static ui:Icons.Connection}" />
+                                <TextBlock x:Name="StatusTabText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="AboutTabButton" Classes="nav" Tag="About">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Width="18" Height="18" Data="{x:Static ui:Icons.Info}" />
+                                <TextBlock x:Name="AboutTabText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- The timestamp is the one thing that proves the window is live. -->
+                    <TextBlock x:Name="UpdatedText"
+                               Grid.Row="2"
+                               Margin="18,12,18,18"
+                               Classes="caption" />
+                </Grid>
+            </Border>
+
+            <!-- Content -->
+            <ScrollViewer Grid.Column="1"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="28" Spacing="20">
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="HeadlineTitle" Classes="h1" />
+                            <TextBlock x:Name="HeadlineSubtitle" Classes="body" />
+                        </StackPanel>
+                        <ui:Pill x:Name="OverallBadge"
+                                 Grid.Column="1"
+                                 Margin="16,6,0,0"
+                                 Padding="14,6"
+                                 VerticalAlignment="Top" />
+                    </Grid>
+
+                    <!-- Today -->
+                    <StackPanel x:Name="TodayPanel" Spacing="16">
+                        <Border Classes="card">
+                            <Grid ColumnDefinitions="220,28,*">
+                                <!--
+                                    The ring is 220 wide with a 14-pixel stroke, which leaves a
+                                    192-pixel circle inside it. The label is capped well inside
+                                    that, so even two wrapped lines of Russian ("23 ч 59 мин",
+                                    "дневной лимит не задан") clear the arc at the corners.
+                                -->
+                                <Grid Width="220" Height="220" VerticalAlignment="Center">
+                                    <local:ArcGaugeControl x:Name="DailyGauge" Thickness="14" />
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock x:Name="RemainingText"
+                                                   MaxWidth="150"
+                                                   HorizontalAlignment="Center"
+                                                   FontSize="26"
+                                                   FontWeight="Bold"
+                                                   Foreground="#0F172A"
+                                                   TextAlignment="Center"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock x:Name="RemainingCaption"
+                                                   MaxWidth="132"
+                                                   HorizontalAlignment="Center"
+                                                   Classes="caption"
+                                                   TextAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="14">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock x:Name="DailyScreenTimeTitle" Classes="h2" />
+                                        <WrapPanel>
+                                            <TextBlock x:Name="DailyUsageText"
+                                                       Margin="0,0,10,4"
+                                                       VerticalAlignment="Center"
+                                                       Classes="body" />
+                                            <ui:Pill x:Name="BonusPill" Margin="0,0,0,4" IsVisible="False" />
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <Border Classes="tile">
+                                        <StackPanel Spacing="12">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="34"
+                                                        Height="34"
+                                                        Margin="0,0,12,0"
+                                                        Background="#EFF6FF"
+                                                        CornerRadius="9">
+                                                    <PathIcon Width="18"
+                                                              Height="18"
+                                                              Data="{x:Static ui:Icons.Calendar}"
+                                                              Foreground="#2563EB" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock x:Name="WeeklyScheduleCaption" Classes="eyebrow" />
+                                                    <TextBlock x:Name="ScheduleHeadline" Classes="h3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <ui:Pill x:Name="SpecialPeriodPill"
+                                                         Grid.Column="2"
+                                                         Margin="10,0,0,0"
+                                                         VerticalAlignment="Top"
+                                                         IsVisible="False" />
+                                            </Grid>
+                                            <local:ScheduleStripControl x:Name="ScheduleStrip" IsVisible="False" />
+                                            <ui:ThinProgressBar x:Name="ScheduleProgress" Height="6" IsVisible="False" />
+                                            <TextBlock x:Name="ScheduleDetail" Classes="body" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <ui:InfoBanner x:Name="RestrictionInfo" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!--
+                            Asking a parent for more time. The card only appears once an allowance
+                            is nearly spent - the service decides that and says so on every reply -
+                            so it is not a button sitting there all day inviting a child to press it.
+                        -->
+                        <Border x:Name="ExtraTimeCard"
+                                Classes="card"
+                                Background="#EFF6FF"
+                                BorderBrush="#BFDBFE"
+                                IsVisible="False">
+                            <StackPanel Spacing="14">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Width="42"
+                                            Height="42"
+                                            Margin="0,0,14,0"
+                                            VerticalAlignment="Top"
+                                            Background="#FFFFFF"
+                                            BorderBrush="#BFDBFE"
+                                            BorderThickness="1"
+                                            CornerRadius="11">
+                                        <PathIcon Width="22"
+                                                  Height="22"
+                                                  Data="{x:Static ui:Icons.Today}"
+                                                  Foreground="#2563EB" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="ExtraTimeTitleText" Classes="h3" />
+                                        <TextBlock x:Name="ExtraTimeScopeText" Classes="body" />
+                                        <TextBlock x:Name="ExtraTimeDetailText" Classes="caption" />
+                                    </StackPanel>
+                                    <!--
+                                        The amount is chosen in the shared popup, not here. One
+                                        slider in one place serves the PC card, every application
+                                        card, and the shortcut on the countdown warning.
+                                    -->
+                                    <StackPanel x:Name="ExtraTimeControls"
+                                                Grid.Column="2"
+                                                Margin="16,0,0,0"
+                                                VerticalAlignment="Center">
+                                        <Button x:Name="ExtraTimeAskButton" Classes="primary" />
+                                    </StackPanel>
+                                </Grid>
+                                <ui:InfoBanner x:Name="ExtraTimeInfo" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Apps -->
+                    <StackPanel x:Name="AppsPanel" Spacing="12" IsVisible="False">
+                        <ui:InfoBanner x:Name="AppsExtraTimeInfo" />
+                        <Border x:Name="EmptyAppsCard" Classes="card" Padding="28">
+                            <StackPanel HorizontalAlignment="Center" Spacing="8">
+                                <Border Width="52"
+                                        Height="52"
+                                        HorizontalAlignment="Center"
+                                        Background="#ECFDF5"
+                                        CornerRadius="26">
+                                    <PathIcon Width="26"
+                                              Height="26"
+                                              Data="{x:Static ui:Icons.Check}"
+                                              Foreground="#059669" />
+                                </Border>
+                                <TextBlock x:Name="EmptyAppsTitle" HorizontalAlignment="Center" Classes="h3" />
+                                <TextBlock x:Name="EmptyAppsDetail"
+                                           HorizontalAlignment="Center"
+                                           Classes="body"
+                                           TextAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <ItemsControl x:Name="ApplicationsItems" IsVisible="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Classes="card" Margin="0,0,0,12" Padding="18">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                            <Border Width="44"
+                                                    Height="44"
+                                                    Margin="0,0,14,0"
+                                                    VerticalAlignment="Top"
+                                                    Background="#EFF6FF"
+                                                    CornerRadius="11">
+                                                <TextBlock HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="19"
+                                                           FontWeight="Bold"
+                                                           Foreground="#2563EB"
+                                                           Text="{Binding Initial}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Classes="h3"
+                                                           Text="{Binding DisplayName}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="body" Text="{Binding DailySummary}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2"
+                                                        Margin="12,0,0,0"
+                                                        HorizontalAlignment="Right"
+                                                        Spacing="8">
+                                                <ui:Pill HorizontalAlignment="Right"
+                                                         Text="{Binding StatusText}"
+                                                         Tone="{Binding StatusTone}" />
+                                                <!--
+                                                    Appears on the card of an application that is
+                                                    nearly out of time, and nowhere else. Tag
+                                                    carries the identity so the handler knows
+                                                    which one.
+                                                -->
+                                                <Button Classes="primary"
+                                                        Padding="12,6"
+                                                        HorizontalAlignment="Right"
+                                                        FontSize="12"
+                                                        Content="{Binding ExtraTimeButtonText}"
+                                                        IsVisible="{Binding ExtraTimeVisible}"
+                                                        Tag="{Binding IdentityKey}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1"
+                                                        Grid.Column="1"
+                                                        Grid.ColumnSpan="2"
+                                                        Margin="0,14,0,0"
+                                                        Spacing="10">
+                                                <ui:ThinProgressBar Height="6"
+                                                                    Fill="{Binding ProgressBrush}"
+                                                                    IsVisible="{Binding DailyProgressVisible}"
+                                                                    Value="{Binding DailyRemainingPercent}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <PathIcon Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Data="{x:Static ui:Icons.Calendar}"
+                                                              Foreground="#64748B" />
+                                                    <TextBlock VerticalAlignment="Center"
+                                                               Classes="caption"
+                                                               Text="{Binding ScheduleSummary}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!--
+                        Internet. Everything on this tab describes a filter KidTime does not run and
+                        cannot change: the household's DNS server answers for every device at once,
+                        and the parent edits it in that server's own console. Nothing here is a
+                        control, which is why there is not a single button on the tab.
+                    -->
+                    <StackPanel x:Name="InternetPanel" Spacing="16" IsVisible="False">
+                        <Border Classes="card">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border x:Name="FilterStateBadge"
+                                        Width="52"
+                                        Height="52"
+                                        Margin="0,0,18,0"
+                                        CornerRadius="13">
+                                    <PathIcon x:Name="FilterStateIcon" Width="26" Height="26" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock x:Name="FilterStateTitle" Classes="h2" />
+                                    <TextBlock x:Name="FilterStateDetail" Classes="body" />
+                                    <TextBlock x:Name="FilterCheckedText" Classes="caption" IsVisible="False" />
+                                </StackPanel>
+                                <ui:Pill x:Name="FilterStatePill"
+                                         Grid.Column="2"
+                                         Margin="16,0,0,0"
+                                         Padding="14,6"
+                                         VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="FilterCategoriesCard" Classes="card">
+                            <StackPanel Spacing="12">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Width="20" Height="20" Data="{x:Static ui:Icons.Shield}" Foreground="#2563EB" />
+                                    <TextBlock x:Name="FilterCategoriesTitle" Classes="h3" />
+                                </StackPanel>
+                                <TextBlock x:Name="FilterCategoriesEmpty" Classes="body" IsVisible="False" />
+                                <ItemsControl x:Name="FilterCategoryItems">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="0,0,10,10"
+                                                    Padding="14,10"
+                                                    Background="#F8FAFC"
+                                                    BorderBrush="#E5E7EB"
+                                                    BorderThickness="1"
+                                                    CornerRadius="10">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <PathIcon Width="18"
+                                                              Height="18"
+                                                              VerticalAlignment="Center"
+                                                              Data="{x:Static ui:Icons.Block}"
+                                                              Foreground="#475569" />
+                                                    <StackPanel>
+                                                        <TextBlock FontWeight="SemiBold"
+                                                                   Foreground="#0F172A"
+                                                                   Text="{Binding Name}" />
+                                                        <TextBlock Classes="caption" Text="{Binding Detail}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="FilterSiteGroupsCard" Classes="card" IsVisible="False">
+                            <StackPanel Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Width="20" Height="20" Data="{x:Static ui:Icons.Calendar}" Foreground="#2563EB" />
+                                    <TextBlock x:Name="FilterSiteGroupsTitle" Classes="h3" />
+                                </StackPanel>
+                                <ItemsControl x:Name="FilterSiteGroupItems">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Classes="tile" Margin="0,10,0,0">
+                                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Classes="h3" Text="{Binding Name}" />
+                                                        <TextBlock Classes="body" Text="{Binding Detail}" />
+                                                    </StackPanel>
+                                                    <ui:Pill Grid.Column="1"
+                                                             Margin="12,0,0,0"
+                                                             VerticalAlignment="Top"
+                                                             Text="{Binding StatusText}"
+                                                             Tone="{Binding StatusTone}" />
+                                                    <TextBlock Grid.Row="1"
+                                                               Grid.ColumnSpan="2"
+                                                               Margin="0,8,0,0"
+                                                               Classes="caption"
+                                                               Text="{Binding Hours}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="FilterExplainCard" Classes="card">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Width="20" Height="20" Data="{x:Static ui:Icons.Info}" Foreground="#2563EB" />
+                                    <TextBlock x:Name="FilterExplainTitle" Classes="h3" />
+                                </StackPanel>
+                                <TextBlock x:Name="FilterExplainDetail" Classes="body" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Connection. One full-width card per fact, so a long Russian caption never
+                         has a third of the window to fit in. -->
+                    <StackPanel x:Name="StatusPanel" Spacing="12" IsVisible="False">
+                        <Border Classes="card" Padding="18">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border x:Name="ServerBadge"
+                                        Width="46"
+                                        Height="46"
+                                        Margin="0,0,16,0"
+                                        CornerRadius="12">
+                                    <PathIcon x:Name="ServerIcon" Width="24" Height="24" Data="{x:Static ui:Icons.Cloud}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Name="ServerCaptionText" Classes="eyebrow" />
+                                    <TextBlock x:Name="ServerStatusText" Classes="h3" />
+                                    <TextBlock x:Name="ServerDetailText" Classes="body" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Classes="card" Padding="18">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border x:Name="SyncBadge"
+                                        Width="46"
+                                        Height="46"
+                                        Margin="0,0,16,0"
+                                        CornerRadius="12">
+                                    <PathIcon x:Name="SyncIcon" Width="24" Height="24" Data="{x:Static ui:Icons.Sync}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Name="SyncCaptionText" Classes="eyebrow" />
+                                    <TextBlock x:Name="SyncStatusText" Classes="h3" />
+                                    <TextBlock x:Name="SyncDetailText" Classes="body" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Classes="card" Padding="18">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border x:Name="ProfileBadge"
+                                        Width="46"
+                                        Height="46"
+                                        Margin="0,0,16,0"
+                                        CornerRadius="12">
+                                    <PathIcon x:Name="ProfileIcon" Width="24" Height="24" Data="{x:Static ui:Icons.Person}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Name="ProfileCaptionText" Classes="eyebrow" />
+                                    <TextBlock x:Name="ProfileStatusText" Classes="h3" />
+                                    <TextBlock x:Name="ProfileDetailText" Classes="body" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- About -->
+                    <StackPanel x:Name="AboutPanel" Spacing="16" IsVisible="False">
+                        <Border Classes="card">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border Width="52"
+                                        Height="52"
+                                        Margin="0,0,18,0"
+                                        Background="#2563EB"
+                                        CornerRadius="14">
+                                    <PathIcon Width="28"
+                                              Height="28"
+                                              Data="{x:Static ui:Icons.Shield}"
+                                              Foreground="#FFFFFF" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Classes="h2" Text="KidTime" />
+                                    <TextBlock x:Name="VersionText" Classes="body" />
+                                    <TextBlock x:Name="UpdateChannelText" Classes="caption" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid ColumnDefinitions="*,16,*">
+                            <Border Classes="card" Background="#EFF6FF" BorderBrush="#BFDBFE">
+                                <StackPanel Spacing="10">
+                                    <PathIcon Width="24"
+                                              Height="24"
+                                              HorizontalAlignment="Left"
+                                              Data="{x:Static ui:Icons.Eye}"
+                                              Foreground="#2563EB" />
+                                    <TextBlock x:Name="PrivacySeesTitle" Classes="h3" />
+                                    <TextBlock x:Name="PrivacySeesDetail" Classes="body" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Classes="card" Background="#ECFDF5" BorderBrush="#A7F3D0">
+                                <StackPanel Spacing="10">
+                                    <PathIcon Width="24"
+                                              Height="24"
+                                              HorizontalAlignment="Left"
+                                              Data="{x:Static ui:Icons.Lock}"
+                                              Foreground="#059669" />
+                                    <TextBlock x:Name="PrivacyNeverSeesTitle" Classes="h3" />
+                                    <TextBlock x:Name="PrivacyNeverSeesDetail" Classes="body" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Classes="card" BorderBrush="#FECDD3">
+                            <StackPanel Spacing="14">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Width="42"
+                                            Height="42"
+                                            Margin="0,0,16,0"
+                                            VerticalAlignment="Top"
+                                            Background="#FFF1F2"
+                                            CornerRadius="11">
+                                        <PathIcon Width="22"
+                                                  Height="22"
+                                                  Data="{x:Static ui:Icons.Delete}"
+                                                  Foreground="#E11D48" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                        <TextBlock x:Name="RemoveCardTitle" Classes="h3" />
+                                        <TextBlock x:Name="RemoveCardDetail" Classes="body" />
+                                    </StackPanel>
+                                    <Button x:Name="RemoveKidTimeButton"
+                                            Grid.Column="2"
+                                            Margin="20,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Classes="danger" />
+                                </Grid>
+                                <ui:InfoBanner x:Name="RemovalInfo" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!--
+            The two dialogs live inside the window: a solid white card on a flat scrim, no blur
+            and no second top-level window to lose behind a full-screen game. The scrim is the
+            ink colour at 35 percent, which is also what stops clicks reaching the page.
+        -->
+        <Grid x:Name="ExtraTimeOverlay" Background="#590F172A" IsVisible="False">
+            <Border Classes="card"
+                    Width="440"
+                    Padding="26"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="40"
+                                Height="40"
+                                Margin="0,0,14,0"
+                                Background="#EFF6FF"
+                                CornerRadius="11">
+                            <PathIcon Width="22"
+                                      Height="22"
+                                      Data="{x:Static ui:Icons.Today}"
+                                      Foreground="#2563EB" />
+                        </Border>
+                        <TextBlock x:Name="ExtraTimeDialogTitle"
+                                   Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   Classes="h2" />
+                    </Grid>
+                    <TextBlock x:Name="ExtraTimeDialogScope" Classes="body" />
+                    <TextBlock x:Name="ExtraTimeDialogHint" Classes="caption" />
+                    <TextBlock x:Name="ExtraTimeAmountText"
+                               HorizontalAlignment="Center"
+                               FontFeatures="+tnum"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               Foreground="#2563EB" />
+                    <Slider x:Name="ExtraTimeSlider"
+                            IsSnapToTickEnabled="True"
+                            TickPlacement="BottomRight" />
+                    <Grid Margin="0,6,0,0" ColumnDefinitions="*,Auto,Auto">
+                        <Button x:Name="ExtraTimeCancelButton" Grid.Column="1" Classes="secondary" />
+                        <Button x:Name="ExtraTimeSubmitButton"
+                                Grid.Column="2"
+                                Margin="10,0,0,0"
+                                Classes="primary"
+                                IsDefault="True" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="RemoveOverlay" Background="#590F172A" IsVisible="False">
+            <Border Classes="card"
+                    Width="480"
+                    Padding="26"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    KeyboardNavigation.TabNavigation="Cycle">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="40"
+                                Height="40"
+                                Margin="0,0,14,0"
+                                Background="#FFF1F2"
+                                CornerRadius="11">
+                            <PathIcon Width="22"
+                                      Height="22"
+                                      Data="{x:Static ui:Icons.Delete}"
+                                      Foreground="#E11D48" />
+                        </Border>
+                        <TextBlock x:Name="RemoveDialogTitleText"
+                                   Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   Classes="h2" />
+                    </Grid>
+                    <TextBlock x:Name="RemoveDialogIntroText" Classes="body" />
+                    <StackPanel Margin="0,4,0,0" Spacing="6">
+                        <TextBlock x:Name="EmailLabel" Classes="h3" FontSize="13" />
+                        <TextBox x:Name="EmailBox" MaxLength="320" />
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="PasswordLabel" Classes="h3" FontSize="13" />
+                        <TextBox x:Name="PasswordBox" MaxLength="1024" PasswordChar="•" />
+                    </StackPanel>
+                    <Grid Margin="0,8,0,0" ColumnDefinitions="*,Auto,Auto">
+                        <Button x:Name="RemoveCancelButton" Grid.Column="1" Classes="secondary" />
+                        <Button x:Name="RemoveSubmitButton"
+                                Grid.Column="2"
+                                Margin="10,0,0,0"
+                                Classes="danger" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

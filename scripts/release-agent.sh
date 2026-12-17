@@ -3,7 +3,7 @@
 #
 # scripts/release-agent.ps1 does this from a Windows build machine. This is the same release
 # driven from the Linux workstation: the build itself still has to happen on Windows - the
-# SessionAgent and Setup projects are WPF and the installer is assembled with IExpress - so
+# SessionAgent and Setup projects target Windows and the installer is assembled with IExpress - so
 # this script sends the working tree to a Windows machine over SSH, runs build-agent.ps1
 # there, brings the release back, and publishes it here or on the server.
 #

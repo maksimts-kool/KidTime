@@ -1,0 +1,311 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="KidTime.SessionAgent.App"
+             RequestedThemeVariant="Light">
+
+    <!--
+        One solid light design, on purpose: no dark variant, no Mica, no Acrylic and nothing
+        translucent. The palette is Cobalt Blue on a cool grey canvas with white cards, and the
+        same values live in KidTime.Ui.Palette for the places that need them from code.
+    -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Lightweight styling of the stock controls the window uses. The slider is the
+                 amount picker in the extra-time dialog; the text-box keys are the removal
+                 dialog's fields. These are global on purpose: only one look is ever wanted. -->
+            <SolidColorBrush x:Key="SliderTrackFill" Color="#E2E8F0" />
+            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#E2E8F0" />
+            <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#E2E8F0" />
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#2563EB" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#1D4ED8" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#1D4ED8" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#2563EB" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#1D4ED8" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#1D4ED8" />
+            <SolidColorBrush x:Key="SliderContainerBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="SliderContainerBackgroundPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="SliderContainerBackgroundPressed" Color="Transparent" />
+
+            <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#CBD5E1" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#94A3B8" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2563EB" />
+            <SolidColorBrush x:Key="TextControlForeground" Color="#0F172A" />
+            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#0F172A" />
+            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#0F172A" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#94A3B8" />
+            <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#BFDBFE" />
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <!-- Inter, with the system UI fonts behind it for anything Inter does not carry. -->
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="Inter, Segoe UI Variable, Segoe UI" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="Background" Value="#F6F7F9" />
+        </Style>
+
+        <!-- Cards: solid white, a one-pixel hairline, generous corners. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#E5E7EB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="22" />
+        </Style>
+        <Style Selector="Border.tile">
+            <Setter Property="Background" Value="#F8FAFC" />
+            <Setter Property="BorderBrush" Value="#E5E7EB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="TextBlock.h3">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="TextBlock.body">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="#475569" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#64748B" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.eyebrow">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#64748B" />
+            <Setter Property="LetterSpacing" Value="0.6" />
+        </Style>
+
+        <!-- Buttons are coloured through the template's ContentPresenter, state by state. -->
+        <Style Selector="Button.primary, Button.secondary, Button.danger">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16,9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#2563EB" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1D4ED8" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1E40AF" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#CBD5E1" />
+            <Setter Property="Foreground" Value="#F8FAFC" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="BorderBrush" Value="#CBD5E1" />
+        </Style>
+        <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F8FAFC" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="BorderBrush" Value="#94A3B8" />
+        </Style>
+        <Style Selector="Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F1F5F9" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="BorderBrush" Value="#94A3B8" />
+        </Style>
+        <Style Selector="Button.secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F8FAFC" />
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="BorderBrush" Value="#E2E8F0" />
+        </Style>
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#E11D48" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#BE123C" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#9F1239" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#FDA4AF" />
+            <Setter Property="Foreground" Value="#FFF1F2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <!-- The quiet text button: the countdown card's "ask for more time". -->
+        <Style Selector="Button.quiet">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#2563EB" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#EFF6FF" />
+            <Setter Property="Foreground" Value="#1D4ED8" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#DBEAFE" />
+            <Setter Property="Foreground" Value="#1D4ED8" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <!-- Navigation rail rows: flat, selected = soft cobalt tint with cobalt ink. -->
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#475569" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F1F5F9" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.nav:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E2E8F0" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.nav.active">
+            <Setter Property="Background" Value="#EFF6FF" />
+            <Setter Property="Foreground" Value="#2563EB" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#EFF6FF" />
+            <Setter Property="Foreground" Value="#2563EB" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.nav.active:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#DBEAFE" />
+            <Setter Property="Foreground" Value="#1D4ED8" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <!-- FluentTheme styles PathIcon's Foreground itself instead of inheriting the
+             button's, so a button's icons would stay black. Each state is matched to the
+             colour that button gives its text (see the ContentPresenter styles above). -->
+        <Style Selector="Button.primary PathIcon">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.primary:pointerover PathIcon">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.primary:pressed PathIcon">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.primary:disabled PathIcon">
+            <Setter Property="Foreground" Value="#F8FAFC" />
+        </Style>
+        <Style Selector="Button.secondary PathIcon">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="Button.secondary:pointerover PathIcon">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="Button.secondary:pressed PathIcon">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="Button.secondary:disabled PathIcon">
+            <Setter Property="Foreground" Value="#94A3B8" />
+        </Style>
+        <Style Selector="Button.danger PathIcon">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.danger:pointerover PathIcon">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.danger:pressed PathIcon">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.danger:disabled PathIcon">
+            <Setter Property="Foreground" Value="#FFF1F2" />
+        </Style>
+        <Style Selector="Button.quiet PathIcon">
+            <Setter Property="Foreground" Value="#2563EB" />
+        </Style>
+        <Style Selector="Button.quiet:pointerover PathIcon">
+            <Setter Property="Foreground" Value="#1D4ED8" />
+        </Style>
+        <Style Selector="Button.quiet:pressed PathIcon">
+            <Setter Property="Foreground" Value="#1D4ED8" />
+        </Style>
+        <Style Selector="Button.nav PathIcon">
+            <Setter Property="Foreground" Value="#475569" />
+        </Style>
+        <Style Selector="Button.nav:pointerover PathIcon">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="Button.nav:pressed PathIcon">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="Button.nav.active PathIcon">
+            <Setter Property="Foreground" Value="#2563EB" />
+        </Style>
+        <Style Selector="Button.nav.active:pointerover PathIcon">
+            <Setter Property="Foreground" Value="#2563EB" />
+        </Style>
+        <Style Selector="Button.nav.active:pressed PathIcon">
+            <Setter Property="Foreground" Value="#1D4ED8" />
+        </Style>
+
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Application.Styles>
+</Application>

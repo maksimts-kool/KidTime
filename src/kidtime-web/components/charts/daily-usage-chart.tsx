@@ -9,10 +9,10 @@ import type { DailyUsage } from "@/lib/types";
 /**
  * Active PC time day by day.
  *
- * One series, so one colour - the brand primary - with two annotations that make a bar mean
- * something on its own: the period's average, and the parent's daily limit where one is set. A
- * bar the child is still adding to is drawn lighter, because "today" is a part-day and reading
- * it as a short day is the mistake this chart most easily invites.
+ * One series, so one colour - Cobalt Blue - with two annotations that make a bar mean something
+ * on its own: the period's average (dashed slate) and the parent's daily limit where one is set
+ * (dashed rose). A bar the child is still adding to is drawn in the lighter partial blue, because
+ * "today" is a part-day and reading it as a short day is the mistake this chart most easily invites.
  */
 export function DailyUsageChart({
   daily,
@@ -22,6 +22,7 @@ export function DailyUsageChart({
 }: {
   daily: DailyUsage[];
   limitSeconds?: number | null;
+  /** The PC's own calendar day, which is the bar drawn lighter. */
   today?: string;
   height?: number;
 }) {
@@ -56,7 +57,7 @@ export function DailyUsageChart({
             tickFormatter={formatAxisDuration}
           />
           <Tooltip
-            cursor={{ fill: "var(--muted)", fillOpacity: 0.6 }}
+            cursor={{ fill: "var(--muted)" }}
             content={props => {
               if (!props.active || !props.payload?.length) return null;
               const seconds = Number(props.payload[0]?.value ?? 0);
@@ -78,17 +79,17 @@ export function DailyUsageChart({
           {average > 0 && (
             <ReferenceLine
               y={average}
-              stroke="var(--muted-foreground)"
+              stroke="var(--idle)"
               strokeDasharray="4 4"
-              label={{ value: "avg", position: "insideTopLeft", fill: "var(--muted-foreground)", fontSize: 10, dy: -4 }}
+              label={{ value: "avg", position: "insideTopLeft", fill: "var(--idle)", fontSize: 10, dy: -4 }}
             />
           )}
           {limitSeconds != null && limitSeconds <= scale.top && (
             <ReferenceLine
               y={limitSeconds}
-              stroke="var(--destructive)"
+              stroke="var(--bad)"
               strokeDasharray="4 4"
-              label={{ value: "limit", position: "insideTopRight", fill: "var(--destructive)", fontSize: 10, dy: -4, dx: -2 }}
+              label={{ value: "limit", position: "insideTopRight", fill: "var(--bad)", fontSize: 10, dy: -4, dx: -2 }}
             />
           )}
           <Bar dataKey="activeSeconds" radius={[4, 4, 0, 0]} isAnimationActive={false} maxBarSize={44}>
@@ -98,10 +99,7 @@ export function DailyUsageChart({
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      {/*
-        Every value in the plot, reachable without a pointer. The axis carries the magnitudes and
-        the tooltip carries the detail, but neither is available to a screen reader.
-      */}
+      {/* Every value in the plot, reachable without a pointer. */}
       <table className="sr-only">
         <caption>Active PC time by day</caption>
         <tbody>

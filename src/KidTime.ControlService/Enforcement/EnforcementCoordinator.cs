@@ -981,6 +981,7 @@ public sealed class EnforcementCoordinator(
         var scheduleEnd = isWithinSchedule
             ? RuleEvaluator.FindCurrentAllowanceEndUtc(schedule, utcNow, timeZoneId)
             : null;
+        var overview = RuleEvaluator.GetDayScheduleOverview(schedule, utcNow, timeZoneId);
         return new TimeAllowanceStatus(
             decision.IsAllowed,
             decision.Reason,
@@ -997,7 +998,10 @@ public sealed class EnforcementCoordinator(
             !isWithinSchedule
                 ? RuleEvaluator.FindNextAllowanceStartUtc(schedule, utcNow, timeZoneId)
                 : null,
-            bonusSeconds);
+            bonusSeconds,
+            overview.TodayWindows,
+            overview.NowMinuteOfDay,
+            overview.SpecialPeriodName);
     }
 
     /// <summary>

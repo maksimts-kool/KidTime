@@ -1,6 +1,7 @@
 # Builds the Windows agent, update package, and setup executable.
 # This is the one script that has to run on Windows: the SessionAgent and Setup
-# projects are WPF, and the single-file installer is assembled with IExpress.
+# projects target Windows (Avalonia UI), and the single-file installer is assembled
+# with IExpress.
 [CmdletBinding()]
 param([ValidateSet("Debug", "Release")][string]$Configuration = "Release")
 
@@ -54,9 +55,11 @@ $setupApplication = Join-Path $setupPayloadOutput "KidTimeSetup.exe"
 if (-not (Test-Path -LiteralPath $setupApplication)) { throw "KidTime Setup was not published." }
 New-Item -ItemType Directory -Path $setupOutput -Force | Out-Null
 
-# WPF native libraries do not load reliably from .NET 10's single-file bundle on all
-# supported Windows builds. IExpress keeps the user-facing download to one EXE while
-# running the normal, fully self-contained WPF publish from a temporary directory.
+# Setup is published as a normal, fully self-contained folder rather than a single-file
+# bundle, and IExpress keeps the user-facing download to one EXE by unpacking that folder
+# to a temporary directory and running it from there. (The tray agent above is a true
+# single file: its project sets IncludeNativeLibrariesForSelfExtract, so Skia's native
+# libraries are bundled and extracted on first start.)
 $setupExecutable = Join-Path $setupOutput "KidTimeSetup.exe"
 $directivePath = Join-Path $setupOutput "KidTimeSetup.sed"
 $payloadFiles = @(Get-ChildItem -LiteralPath $setupPayloadOutput -File | Sort-Object Name)

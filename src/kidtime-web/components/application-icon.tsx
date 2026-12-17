@@ -1,42 +1,65 @@
+"use client";
+
+import { useState } from "react";
 import { appPath } from "@/lib/paths";
-import Image from "next/image";
-import { AppWindow } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const sizes = {
   /** Beside a legend swatch or inside a dense row, where the name carries the identity. */
-  tiny: { box: "size-4 rounded-[4px]", glyph: "size-2.5", pixels: 32 },
-  small: { box: "size-7 rounded-md", glyph: "size-3.5", pixels: 32 },
-  default: { box: "size-9 rounded-lg", glyph: "size-4", pixels: 36 },
-  large: { box: "size-16 rounded-xl", glyph: "size-7", pixels: 64 },
+  xs: "size-4 rounded-[4px] text-[9px]",
+  sm: "size-7 rounded-md text-xs",
+  md: "size-9 rounded-lg text-sm",
+  lg: "size-14 rounded-xl text-xl",
 } as const;
 
+export type ApplicationIconSize = keyof typeof sizes;
+
+/**
+ * An application's own icon where the PC sent one, and otherwise a monogram tile - the first
+ * letter of its name, in cobalt or slate depending on the name so a list reads as a row of
+ * distinct things. A picture that fails to load falls back to the monogram too.
+ */
 export function ApplicationIcon({
   applicationId,
   displayName,
   hasIcon,
-  size = "default",
+  size = "md",
 }: {
   applicationId: string;
   displayName: string;
   hasIcon: boolean;
-  size?: keyof typeof sizes;
+  size?: ApplicationIconSize;
 }) {
-  const { box, glyph, pixels } = sizes[size];
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const showImage = hasIcon && failedFor !== applicationId;
+  const letter = displayName.trim().charAt(0).toUpperCase() || "?";
+  const cobalt = Array.from(displayName).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 2 === 0;
+
   return (
-    <span className={cn("flex shrink-0 items-center justify-center overflow-hidden border bg-white shadow-xs", box)}>
-      {hasIcon ? (
-        <Image
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden border font-semibold select-none",
+        showImage
+          ? "border-border bg-white"
+          : cobalt
+            ? "border-primary-border bg-primary-soft text-primary"
+            : "border-idle-border bg-idle-soft text-idle",
+        sizes[size]
+      )}
+    >
+      {showImage ? (
+        // The icon is a plain PNG from the panel's own proxy; there is nothing for next/image to optimise.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
           src={appPath(`/api/backend/applications/${applicationId}/icon`)}
-          width={pixels}
-          height={pixels}
-          sizes={`${pixels}px`}
-          alt={`${displayName} icon`}
+          alt=""
+          loading="lazy"
+          decoding="async"
           className="size-full object-contain"
-          unoptimized
+          onError={() => setFailedFor(applicationId)}
         />
       ) : (
-        <AppWindow className={cn("text-muted-foreground", glyph)} aria-hidden="true" />
+        <span aria-hidden="true">{letter}</span>
       )}
     </span>
   );

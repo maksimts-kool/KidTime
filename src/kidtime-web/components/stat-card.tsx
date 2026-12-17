@@ -1,15 +1,12 @@
 import type { LucideIcon } from "lucide-react";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 /**
- * One headline number.
- *
- * A number on its own is rarely a fact a parent can act on - six hours is a lot after a quiet
+ * One headline number. A number alone is rarely actionable - six hours is a lot after a quiet
  * week and ordinary after a loud one - so a card can carry the change against the period before
- * it. The change is deliberately optional and absent rather than zero when there is nothing to
- * compare against: a first week has no trend, and "+100%" would be an invention.
+ * it, and omits it entirely (rather than showing 0) when there is nothing to compare against.
  */
 export function StatCard({
   label,
@@ -18,7 +15,6 @@ export function StatCard({
   icon: Icon,
   trend,
   trendLabel,
-  /** True when more of this number is the thing a parent is trying to avoid. */
   lessIsBetter = true,
 }: {
   label: string;
@@ -27,24 +23,25 @@ export function StatCard({
   icon?: LucideIcon;
   trend?: number | null;
   trendLabel?: string;
+  /** True when more of this number is the thing a parent is trying to avoid. */
   lessIsBetter?: boolean;
 }) {
   return (
-    <Card size="sm">
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardDescription>{label}</CardDescription>
+    <Card>
+      <CardContent className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-ink-muted">{label}</p>
+          <p className="tabular mt-1 truncate text-2xl font-semibold tracking-tight text-ink">{value}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {trend != null && <TrendPill change={trend} lessIsBetter={lessIsBetter} />}
+            {(trendLabel ?? detail) && <p className="text-xs text-ink-muted">{trendLabel ?? detail}</p>}
+          </div>
+        </div>
         {Icon && (
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-3.5" aria-hidden="true" />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <Icon className="size-[18px]" aria-hidden="true" />
           </span>
         )}
-      </CardHeader>
-      <CardContent>
-        <CardTitle className="text-xl">{value}</CardTitle>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {trend != null && <TrendPill change={trend} lessIsBetter={lessIsBetter} />}
-          {(trendLabel ?? detail) && <p className="text-xs text-muted-foreground">{trendLabel ?? detail}</p>}
-        </div>
       </CardContent>
     </Card>
   );
@@ -57,12 +54,13 @@ export function TrendPill({ change, lessIsBetter = true }: { change: number; les
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums",
-        flat ? "bg-muted text-muted-foreground" : worse ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
+        "tabular inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium",
+        flat ? "border-idle-border bg-idle-soft text-idle" : worse ? "border-warn-border bg-warn-soft text-warn" : "border-ok-border bg-ok-soft text-ok"
       )}
     >
       <Icon className="size-3" aria-hidden="true" />
-      {change > 0 ? "+" : ""}{change}%
+      {change > 0 ? "+" : ""}
+      {change}%
     </span>
   );
 }

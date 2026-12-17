@@ -1,52 +1,53 @@
-import { mergeProps } from "@base-ui/react/merge-props"
-import { useRender } from "@base-ui/react/use-render"
+import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+/** The tone palette in one place, so a badge, a status tile and a banner never disagree. */
+export const toneStyles = {
+  ok: "border-ok-border bg-ok-soft text-ok",
+  warn: "border-warn-border bg-warn-soft text-warn",
+  bad: "border-bad-border bg-bad-soft text-bad",
+  idle: "border-idle-border bg-idle-soft text-idle",
+  brand: "border-primary-border bg-primary-soft text-primary",
+} as const
+
+/** The solid dot colour that goes with each tone. */
+export const toneDots = {
+  ok: "bg-ok",
+  warn: "bg-warn",
+  bad: "bg-bad",
+  idle: "bg-idle",
+  brand: "bg-primary",
+} as const
+
 const badgeVariants = cva(
-  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular [&_svg]:size-3 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-        secondary:
-          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
-        destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
-        outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
-        ghost:
-          "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-        link: "text-primary underline-offset-4 hover:underline",
+        ...toneStyles,
+        outline: "border-border bg-white text-ink-secondary",
       },
     },
-    defaultVariants: {
-      variant: "default",
-    },
+    defaultVariants: { variant: "idle" },
   }
 )
 
-function Badge({
-  className,
-  variant = "default",
-  render,
-  ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
-  return useRender({
-    defaultTagName: "span",
-    props: mergeProps<"span">(
-      {
-        className: cn(badgeVariants({ variant }), className),
-      },
-      props
-    ),
-    render,
-    state: {
-      slot: "badge",
-      variant,
-    },
-  })
+type BadgeProps = React.ComponentProps<"span"> &
+  VariantProps<typeof badgeVariants> & {
+    /** A small solid dot before the label, in the badge's own tone. */
+    dot?: boolean
+  }
+
+function Badge({ className, variant = "idle", dot, children, ...props }: BadgeProps) {
+  const tone = variant && variant !== "outline" ? variant : null
+  return (
+    <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props}>
+      {dot && <span aria-hidden="true" className={cn("size-1.5 rounded-full", tone ? toneDots[tone] : "bg-ink-muted")} />}
+      {children}
+    </span>
+  )
 }
 
 export { Badge, badgeVariants }

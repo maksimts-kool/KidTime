@@ -1,5 +1,7 @@
-using System.Windows;
-using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using KidTime.Domain.Contracts;
 
 namespace KidTime.SessionAgent;
@@ -19,10 +21,14 @@ namespace KidTime.SessionAgent;
 /// </summary>
 internal sealed class CountdownCard : IDisposable
 {
-    private const double CardWidth = 380;
+    // Device-independent pixels; the screen's work area is in physical ones, so every distance
+    // is multiplied by the card's own scale before it is used.
+    private const double CardWidth = 396;
     private const double CardMargin = 16;
     private const double CardGap = 10;
-    private const double EstimatedCardHeight = 180;
+    private const double EstimatedCardHeight = 190;
+
+    private const uint MessageBeepExclamation = 0x00000030;
 
     private readonly Dictionary<string, CountdownCardWindow> _cards = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -47,14 +53,15 @@ internal sealed class CountdownCard : IDisposable
             var card = new CountdownCardWindow();
             card.ExtraTimeRequested += OnExtraTimeRequested;
             card.SetContent(title, message, countdownSeconds, canAskForExtraTime);
-            // Placed before it is shown: a card that appears at the desktop origin and then jumps
-            // to the corner is exactly the kind of flicker an urgent warning cannot afford.
-            var work = SystemParameters.WorkArea;
-            card.Left = Math.Max(work.Left, work.Right - CardWidth - CardMargin);
-            card.Top = Math.Max(work.Top, work.Bottom - CardMargin - EstimatedCardHeight);
+            // The corner is only known once the window exists, so it is placed in the first
+            // instant it is open; the card is invisible until then, because one that appears at
+            // the desktop origin and then jumps is exactly the flicker an urgent warning
+            // cannot afford.
+            card.Opacity = 0;
+            card.Opened += OnCardOpened;
             // The final height is only known once the window has laid out, and it moves with the
             // language and with how far the message wraps, so the card re-anchors itself instead
-            // of trusting the estimate above.
+            // of trusting an estimate.
             card.SizeChanged += OnCardSizeChanged;
             _cards[warningKey] = card;
             card.Show();
@@ -67,6 +74,7 @@ internal sealed class CountdownCard : IDisposable
             }
 
             Reposition();
+            card.Opacity = 1;
             if (!_timer.IsEnabled) _timer.Start();
             PlayWarningSound();
             return true;
@@ -94,9 +102,9 @@ internal sealed class CountdownCard : IDisposable
     {
         try
         {
-            System.Media.SystemSounds.Exclamation.Play();
+            if (OperatingSystem.IsWindows()) MessageBeep(MessageBeepExclamation);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is EntryPointNotFoundException or DllNotFoundException)
         {
             SessionLogger.Information("The countdown warning sound could not be played.", exception);
         }
@@ -109,6 +117,8 @@ internal sealed class CountdownCard : IDisposable
         Reposition();
         if (_cards.Count == 0) _timer.Stop();
     }
+
+    private void OnCardOpened(object? sender, EventArgs e) => Reposition();
 
     private void OnCardSizeChanged(object? sender, SizeChangedEventArgs e) => Reposition();
 
@@ -127,33 +137,42 @@ internal sealed class CountdownCard : IDisposable
     }
 
     /// <summary>
-    /// Stacks the cards up from the bottom-right of the work area, above the taskbar, where a
-    /// Windows toast would be. Reading the work area keeps it off a taskbar on any edge.
+    /// Stacks the cards up from the bottom-right of the primary screen's work area, above the
+    /// taskbar, where a Windows toast would be. Reading the work area keeps it off a taskbar on
+    /// any edge.
     ///
-    /// The corner is measured from the size the card actually took, never from
-    /// <see cref="CardWidth"/>: a themed window can end up wider than it asked for - WPF-UI's
-    /// FluentWindow style carries a minimum size - and a card placed from the assumed width
-    /// hangs off the screen edge, taking the countdown itself with it. Clamping to the work area
-    /// keeps every card fully visible even when they no longer all fit stacked.
+    /// Everything is measured from the size the card actually took, never from
+    /// <see cref="CardWidth"/>, and converted through the card's own display scale: the work area
+    /// is in physical pixels and the card in device-independent ones, so on a 150 percent display
+    /// an unscaled margin and height would put the card a third of the way off the screen.
+    /// Clamping to the work area keeps every card fully visible even when they no longer all fit
+    /// stacked.
     /// </summary>
     private void Reposition()
     {
-        var work = SystemParameters.WorkArea;
-        var offset = CardMargin;
+        var offset = 0d;
         foreach (var card in _cards.Values)
         {
             if (!card.IsVisible) continue;
-            var width = card.ActualWidth > 0 ? card.ActualWidth : CardWidth;
-            var height = card.ActualHeight > 0 ? card.ActualHeight : EstimatedCardHeight;
-            card.Left = Math.Max(work.Left, work.Right - width - CardMargin);
-            card.Top = Math.Max(work.Top, work.Bottom - offset - height);
-            offset += height + CardGap;
+            var work = card.Screens.Primary?.WorkingArea;
+            if (work is not { } area) continue;
+
+            var scale = card.RenderScaling;
+            var width = (card.Bounds.Width > 0 ? card.Bounds.Width : CardWidth) * scale;
+            var height = (card.Bounds.Height > 0 ? card.Bounds.Height : EstimatedCardHeight) * scale;
+            var margin = CardMargin * scale;
+            var x = Math.Max(area.X, area.Right - (int)Math.Ceiling(width) - (int)Math.Ceiling(margin));
+            var y = Math.Max(area.Y, area.Bottom - (int)Math.Ceiling(margin + offset + height));
+            var position = new PixelPoint(x, y);
+            if (card.Position != position) card.Position = position;
+            offset += height + CardGap * scale;
         }
     }
 
     private void CloseCard(CountdownCardWindow card)
     {
         card.SizeChanged -= OnCardSizeChanged;
+        card.Opened -= OnCardOpened;
         card.ExtraTimeRequested -= OnExtraTimeRequested;
         try { card.CloseForExit(); }
         catch (Exception exception) when (exception is InvalidOperationException)
@@ -171,4 +190,8 @@ internal sealed class CountdownCard : IDisposable
         foreach (var card in _cards.Values) CloseCard(card);
         _cards.Clear();
     }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool MessageBeep(uint type);
 }

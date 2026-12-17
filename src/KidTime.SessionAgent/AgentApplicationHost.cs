@@ -1,18 +1,11 @@
 using System.Diagnostics;
-using System.Drawing;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using KidTime.Domain.Applications;
 using KidTime.Domain.Contracts;
 using KidTime.Domain.Localization;
-using Wpf.Ui.Controls;
-using Wpf.Ui.Tray;
-using Wpf.Ui.Tray.Controls;
-using WpfMenuItem = Wpf.Ui.Controls.MenuItem;
 
 namespace KidTime.SessionAgent;
 
@@ -21,21 +14,18 @@ internal sealed class AgentApplicationHost : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private readonly PipeClient _client = new();
-    private readonly WpfMenuItem _serverMenuItem = new() { IsEnabled = false };
-    private readonly WpfMenuItem _syncMenuItem = new() { IsEnabled = false };
-    private readonly WpfMenuItem _profileMenuItem = new() { IsEnabled = false };
-    private readonly NotifyIcon _trayIcon;
-    private readonly RoutedNotifyIconEvent _trayLeftClickHandler;
+    private readonly NativeMenuItem _serverMenuItem = new() { IsEnabled = false };
+    private readonly NativeMenuItem _syncMenuItem = new() { IsEnabled = false };
+    private readonly NativeMenuItem _profileMenuItem = new() { IsEnabled = false };
+    private readonly NativeMenuItem _openMenuItem;
+    private readonly TrayIcon _trayIcon;
     private readonly StatusWindow _statusWindow;
-    private readonly WpfMenuItem _openMenuItem;
     private readonly CountdownCard _countdownCard;
 
     // What the service offered on the last reply. The card and the toast button both need to know
     // whether asking is possible before they draw anything, and this is the only source of truth
     // for that - the agent never works it out for itself.
     private IReadOnlyList<TimeExtensionOffer> _extensionOffers = [];
-    private readonly HwndSource _trayParentSource;
-    private readonly int _taskbarCreatedMessage;
 
     /// <summary>
     /// Waited on for as long as the agent runs, so the shortcuts on the child's Start menu and
@@ -49,55 +39,40 @@ internal sealed class AgentApplicationHost : IDisposable
     private bool _busy;
     private bool _disposed;
 
-    public AgentApplicationHost()
+    public AgentApplicationHost(Application application)
     {
-        // WPF-UI.Tray registers through Application.Current.MainWindow. Create its
-        // presentation source without visibly opening it so the icon exists before
-        // the first click. EnsureHandle alone does not attach a WPF visual source.
         _countdownCard = new CountdownCard(OpenExtraTimeRequest);
+        // Created but not shown: the window only gets a handle when somebody opens it, which
+        // costs nothing while the child is just playing.
         _statusWindow = new StatusWindow(RemoveKidTimeAsync, RequestExtraTimeAsync);
-        Application.Current.MainWindow = _statusWindow;
-        _statusWindow.ShowActivated = false;
-        _statusWindow.ShowInTaskbar = false;
-        _statusWindow.Opacity = 0;
-        _statusWindow.Show();
-        _statusWindow.Hide();
-        _statusWindow.Opacity = 1;
-        _statusWindow.ShowInTaskbar = true;
-        _statusWindow.ShowActivated = true;
-        var parentHandle = new WindowInteropHelper(_statusWindow).EnsureHandle();
-        _trayParentSource = HwndSource.FromHwnd(parentHandle)
-            ?? throw new InvalidOperationException("Could not initialize the tray parent window.");
-        _taskbarCreatedMessage = unchecked((int)RegisterWindowMessage("TaskbarCreated"));
-        _trayParentSource.AddHook(TrayParentWindowProc);
 
-        var trayMenu = new System.Windows.Controls.ContextMenu();
-        trayMenu.Items.Add(_serverMenuItem);
-        trayMenu.Items.Add(_syncMenuItem);
-        trayMenu.Items.Add(_profileMenuItem);
-        trayMenu.Items.Add(new System.Windows.Controls.Separator());
-        _openMenuItem = new WpfMenuItem
-        {
-            Header = AgentUi.Text.TrayOpen,
-            Icon = new SymbolIcon(SymbolRegular.Open28)
-        };
+        _openMenuItem = new NativeMenuItem(AgentUi.Text.TrayOpen);
         _openMenuItem.Click += (_, _) => OpenStatusWindow();
-        trayMenu.Items.Add(_openMenuItem);
-
-        _trayIcon = new NotifyIcon
+        var trayMenu = new NativeMenu
         {
-            FocusOnLeftClick = false,
-            Icon = CreateTrayIcon(),
-            Menu = trayMenu,
-            MenuOnRightClick = true,
-            TooltipText = AgentUi.Text.TrayTooltipConnecting
+            _serverMenuItem,
+            _syncMenuItem,
+            _profileMenuItem,
+            new NativeMenuItemSeparator(),
+            _openMenuItem
         };
-        // WPF-UI.Tray 4.3.0 exposes inconsistent nullable metadata for this delegate.
-#pragma warning disable CS8622
-        _trayLeftClickHandler = (NotifyIcon sender, RoutedEventArgs e) => OpenStatusWindow();
-#pragma warning restore CS8622
-        _trayIcon.LeftClick += _trayLeftClickHandler;
-        RegisterTrayIcon("startup");
+
+        using (var icon = AssetLoader.Open(new Uri("avares://KidTime.SessionAgent/KidTime.ico")))
+        {
+            _trayIcon = new TrayIcon
+            {
+                Icon = new WindowIcon(icon),
+                Menu = trayMenu,
+                ToolTipText = AgentUi.Text.TrayTooltipConnecting,
+                IsVisible = true
+            };
+        }
+
+        // Windows rebuilds the icon itself when Explorer restarts, so registering it once is
+        // enough; a left click opens the window and the menu is on the right button.
+        _trayIcon.Clicked += OnTrayClicked;
+        TrayIcon.SetIcons(application, [_trayIcon]);
+        SessionLogger.Information("Tray icon registered.");
 
         // The shortcuts reach the window through here. A thread-pool wait rather than a thread of
         // its own: this is idle for hours at a time on the household's weakest PC.
@@ -118,44 +93,7 @@ internal sealed class AgentApplicationHost : IDisposable
 
     private async void TimerTick(object? sender, EventArgs e) => await SendSampleAsync();
 
-    private IntPtr TrayParentWindowProc(
-        IntPtr hwnd,
-        int message,
-        IntPtr wParam,
-        IntPtr lParam,
-        ref bool handled)
-    {
-        if (_taskbarCreatedMessage != 0 && message == _taskbarCreatedMessage)
-        {
-            RegisterTrayIcon("Windows taskbar restart");
-        }
-
-        handled = false;
-        return IntPtr.Zero;
-    }
-
-    /// <summary>
-    /// Registration talks to the shell and can fail while Explorer is restarting or still
-    /// starting up. It is retried on the next TaskbarCreated broadcast, so a failure here is
-    /// recorded rather than propagated out of a window procedure.
-    /// </summary>
-    private void RegisterTrayIcon(string reason)
-    {
-        try
-        {
-            _trayIcon.Register();
-            SessionLogger.Information(_trayIcon.IsRegistered
-                ? $"Tray icon registered ({reason})."
-                : $"Tray icon registration failed ({reason}).");
-        }
-        catch (Exception exception)
-        {
-            SessionLogger.ReportFault(
-                DiagnosticSeverities.Warning,
-                $"The KidTime tray icon could not be registered ({reason}).",
-                exception);
-        }
-    }
+    private void OnTrayClicked(object? sender, EventArgs e) => OpenStatusWindow();
 
     private async Task SendSampleAsync()
     {
@@ -220,7 +158,7 @@ internal sealed class AgentApplicationHost : IDisposable
     {
         _timer.Stop();
         while (_busy)
-            await Task.Delay(100);
+            await Task.Delay(100, CancellationToken.None);
         _busy = true;
         var accepted = false;
         try
@@ -354,7 +292,7 @@ internal sealed class AgentApplicationHost : IDisposable
     private void OnToastExtraTimeRequested(object? sender, EventArgs e)
     {
         if (_disposed) return;
-        Application.Current?.Dispatcher.BeginInvoke(OpenExtraTimeRequest);
+        Dispatcher.UIThread.Post(OpenExtraTimeRequest);
     }
 
     private async Task<TimeExtensionSubmissionResult> RequestExtraTimeAsync(
@@ -380,12 +318,12 @@ internal sealed class AgentApplicationHost : IDisposable
     /// <summary>
     /// A shortcut asked for the window. The wait runs on a thread-pool thread, so the work has to
     /// be handed to the dispatcher; and the agent may be shutting down by the time it arrives,
-    /// which is why both the disposal flag and the application are checked there rather than here.
+    /// which is why the disposal flag is checked again there rather than only here.
     /// </summary>
     private void OnShowRequested()
     {
         if (_disposed) return;
-        Application.Current?.Dispatcher.BeginInvoke(() =>
+        Dispatcher.UIThread.Post(() =>
         {
             if (_disposed) return;
             OpenStatusWindow();
@@ -408,7 +346,7 @@ internal sealed class AgentApplicationHost : IDisposable
             _serverMenuItem.Header = text.TrayRow(text.TrayServerLabel, text.TrayConnectingToService);
             _syncMenuItem.Header = text.TrayRow(text.TraySyncLabel, text.TrayWaitingForService);
             _profileMenuItem.Header = text.TrayRow(text.TrayProfileLabel, text.TrayLoading);
-            _trayIcon.TooltipText = text.TrayTooltipConnecting;
+            _trayIcon.ToolTipText = text.TrayTooltipConnecting;
             return;
         }
 
@@ -422,7 +360,7 @@ internal sealed class AgentApplicationHost : IDisposable
             text.TrayProfileLabel,
             status.ControlledUserName ?? text.NotSelected);
         var allowance = status.ScreenTime;
-        _trayIcon.TooltipText = allowance.IsAllowed && allowance.DailyRemainingSeconds is int remaining
+        _trayIcon.ToolTipText = allowance.IsAllowed && allowance.DailyRemainingSeconds is int remaining
             ? text.TrayTooltipRemaining(text.DurationLabel(remaining))
             : allowance.IsAllowed
                 ? text.TrayTooltipAvailable
@@ -437,16 +375,6 @@ internal sealed class AgentApplicationHost : IDisposable
         _ => text.ConnectingToServer
     };
 
-    private static BitmapSource CreateTrayIcon()
-    {
-        var source = Imaging.CreateBitmapSourceFromHIcon(
-            SystemIcons.Shield.Handle,
-            Int32Rect.Empty,
-            BitmapSizeOptions.FromWidthAndHeight(32, 32));
-        source.Freeze();
-        return source;
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
@@ -455,9 +383,9 @@ internal sealed class AgentApplicationHost : IDisposable
         {
             _timer.Stop();
             _timer.Tick -= TimerTick;
-            _trayParentSource.RemoveHook(TrayParentWindowProc);
             NativeWindowsNotification.ExtraTimeRequested -= OnToastExtraTimeRequested;
-            _trayIcon.LeftClick -= _trayLeftClickHandler;
+            _trayIcon.Clicked -= OnTrayClicked;
+            _trayIcon.IsVisible = false;
             _trayIcon.Dispose();
             _showRegistration.Unregister(null);
             _showRequested.Dispose();
@@ -469,7 +397,4 @@ internal sealed class AgentApplicationHost : IDisposable
             SessionLogger.Information("The KidTime tray agent did not shut down cleanly.", exception);
         }
     }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint RegisterWindowMessage(string message);
 }

@@ -12,10 +12,11 @@ const otherKey = "__other";
 /**
  * The same days as the daily chart, split by the applications the child actually spent them in.
  *
- * Only the leading few carry a colour of their own; everything past them is one band, because a
- * ninth hue is indistinguishable from one already on screen and a stack of twelve says nothing.
- * The bands sum to the PC's own active time for that day, so this chart and the one above it
- * agree - "other" is the shell, the desktop, and the tail of small applications.
+ * Only the leading few carry a colour of their own - `--chart-1` to `--chart-6`, in the order they
+ * were validated for colour-vision deficiency - and everything past them is one `--chart-other`
+ * band, because a seventh hue is indistinguishable from one already on screen. The bands sum to the
+ * PC's own active time for that day, so this chart and the daily one agree; "other" is the shell,
+ * the desktop and the tail of small applications. The legend names each colour with its icon.
  */
 export function ApplicationUsageChart({
   daily,
@@ -28,7 +29,7 @@ export function ApplicationUsageChart({
   charted?: number;
   height?: number;
 }) {
-  const series = applications.slice(0, charted).map((application, index) => ({
+  const series = applications.slice(0, Math.min(charted, 6)).map((application, index) => ({
     key: application.identityKey,
     application,
     color: seriesColor(index),
@@ -62,7 +63,6 @@ export function ApplicationUsageChart({
             interval="preserveStartEnd"
             minTickGap={4}
             tick={axisTick}
-            // Past a week the weekdays repeat, so the day of the month is the label that identifies a bar.
             tickFormatter={value => (daily.length > 7 ? parseLocalDate(value).getDate().toString() : formatWeekday(value))}
           />
           <YAxis
@@ -75,7 +75,7 @@ export function ApplicationUsageChart({
             tickFormatter={formatAxisDuration}
           />
           <Tooltip
-            cursor={{ fill: "var(--muted)", fillOpacity: 0.6 }}
+            cursor={{ fill: "var(--muted)" }}
             content={props => {
               if (!props.active || !props.payload?.length) return null;
               const date = String(props.label ?? "");
@@ -106,8 +106,8 @@ export function ApplicationUsageChart({
               dataKey={band.key}
               stackId="usage"
               fill={band.color}
-              // The surface-coloured stroke is the 2px gap between segments, not an outline.
-              stroke="var(--card)"
+              // The white stroke is the gap between segments, not an outline.
+              stroke="#ffffff"
               strokeWidth={1.5}
               isAnimationActive={false}
               maxBarSize={44}
@@ -124,7 +124,7 @@ export function ApplicationUsageChart({
                 applicationId={item.application.deviceApplicationId}
                 displayName={item.application.displayName}
                 hasIcon={item.application.hasIcon}
-                size="tiny"
+                size="xs"
               />
               <span className="truncate">{item.application.displayName}</span>
             </span>

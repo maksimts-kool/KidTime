@@ -273,41 +273,30 @@ public sealed class DevicesController(
         DateTimeOffset now)
     {
         var withinWindow = RuleEvaluator.IsWithinSchedule(schedule, now, timeZoneId);
-        var localNow = RuleEvaluator.ToLocalTime(now, timeZoneId);
-        var period = schedule.OverrideOn(localDate);
+        var overview = RuleEvaluator.GetDayScheduleOverview(schedule, now, timeZoneId);
         return new
         {
             // Whether today's hours are restricted at all - by the weekly schedule, or by the period
             // in force. An upcoming holiday makes the schedule "configured" without restricting
             // today, and the card then read "Nothing scheduled today" about a PC open all day.
-            configured = (period?.Days ?? schedule.Days).Count > 0,
+            configured = overview.ConfiguredToday,
             // The holiday or trip whose rules are in force today, so the card can say why today
             // does not look like the weekly schedule.
-            specialPeriod = period is null
+            specialPeriod = overview.SpecialPeriodName is null || overview.SpecialPeriodEndDate is not DateOnly endDate
                 ? null
-                : new { period.Name, endDate = period.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                : new { Name = overview.SpecialPeriodName, endDate = endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
             withinWindow,
             localDate = localDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            nowMinuteOfDay = localNow.Hour * 60 + localNow.Minute,
+            nowMinuteOfDay = overview.NowMinuteOfDay,
             closesAtLocal = withinWindow
                 ? DeviceClock.ToLocalStamp(RuleEvaluator.FindCurrentAllowanceEndUtc(schedule, now, timeZoneId), timeZoneId)
                 : null,
             opensAtLocal = withinWindow
                 ? null
                 : DeviceClock.ToLocalStamp(RuleEvaluator.FindNextAllowanceStartUtc(schedule, now, timeZoneId), timeZoneId),
-            todayWindows = (period?.Days ?? schedule.Days)
-                .Where(day => day.Day == localDate.DayOfWeek)
-                .SelectMany(day => day.Windows)
-                .OrderBy(window => window.Start)
-                .Select(window => $"{ToClock(window.Start)}–{ToClock(window.End)}")
-                .ToList()
+            todayWindows = overview.TodayWindows
         };
     }
-
-    /// <summary>An instant as an unzoned device-local stamp, "2026-08-31T21:00".</summary>
-
-    private static string ToClock(TimeOnly time) =>
-        time.ToString("HH':'mm", CultureInfo.InvariantCulture);
 
     private static IReadOnlyList<WindowsUserAccount> DeserializeWindowsUsers(string? json)
     {

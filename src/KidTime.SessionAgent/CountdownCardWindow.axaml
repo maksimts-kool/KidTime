@@ -1,0 +1,103 @@
+<!--
+    A solid white card with a one-pixel hairline and a bold accent stripe on its left edge. The
+    window itself is transparent only so the card's rounded corners show; there is no blur, no
+    backdrop and nothing translucent inside the card.
+
+    It never takes focus (ShowActivated, plus WS_EX_NOACTIVATE applied once it opens) and is
+    sized by its content, so a longer Russian message makes it taller instead of cutting it off.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:KidTime.Ui"
+        x:Class="KidTime.SessionAgent.CountdownCardWindow"
+        Title="KidTime"
+        Width="396"
+        SizeToContent="Height"
+        CanResize="False"
+        SystemDecorations="None"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Focusable="False"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        RequestedThemeVariant="Light"
+        Icon="avares://KidTime.SessionAgent/KidTime.ico">
+    <Border Background="#FFFFFF"
+            BorderBrush="#E5E7EB"
+            BorderThickness="1"
+            ClipToBounds="True"
+            CornerRadius="14">
+        <Grid ColumnDefinitions="4,*">
+            <Border x:Name="AccentStripe" Grid.Column="0" Background="#D97706" />
+
+            <Grid Grid.Column="1" Margin="18,16,18,16" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="TitleText"
+                               VerticalAlignment="Center"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="#0F172A"
+                               TextWrapping="Wrap" />
+                    <TextBlock x:Name="CountdownText"
+                               Grid.Column="1"
+                               Margin="14,0,0,0"
+                               VerticalAlignment="Center"
+                               FontFeatures="+tnum"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               Foreground="#D97706"
+                               Text="0:00" />
+                </Grid>
+
+                <TextBlock x:Name="MessageText"
+                           Grid.Row="1"
+                           Margin="0,8,0,0"
+                           FontSize="13"
+                           Foreground="#475569"
+                           TextWrapping="Wrap" />
+
+                <ui:ThinProgressBar x:Name="RemainingBar"
+                                    Grid.Row="2"
+                                    Height="5"
+                                    Margin="0,14,0,0"
+                                    Value="100" />
+
+                <TextBlock x:Name="CountdownCaption"
+                           Grid.Row="3"
+                           Margin="0,6,0,0"
+                           FontSize="12"
+                           Foreground="#64748B"
+                           TextTrimming="CharacterEllipsis" />
+
+                <!--
+                    Two buttons, and the weight between them is the point. This card is a warning,
+                    so acknowledging it is the ordinary thing to do and gets the accent; asking for
+                    more time is the side door and is drawn small and quiet, offered only while the
+                    service says asking is actually possible for what is closing.
+
+                    They share one row, with the quiet one on the left taking whatever width it
+                    needs and wrapping rather than running into the other: "Попросить ещё времени"
+                    beside "Понятно" on a 396-wide card is exactly where overlap used to happen,
+                    and a warning whose buttons overlap looks broken at the one moment it must not.
+                -->
+                <Grid Grid.Row="4" Margin="0,14,0,0" ColumnDefinitions="*,Auto">
+                    <Button x:Name="AskForTimeButton"
+                            HorizontalAlignment="Left"
+                            Classes="quiet"
+                            Focusable="False"
+                            IsVisible="False">
+                        <TextBlock x:Name="AskForTimeText" TextWrapping="Wrap" />
+                    </Button>
+                    <Button x:Name="DismissButton"
+                            Grid.Column="1"
+                            Margin="10,0,0,0"
+                            Padding="18,8"
+                            VerticalAlignment="Center"
+                            Classes="primary"
+                            Focusable="False" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

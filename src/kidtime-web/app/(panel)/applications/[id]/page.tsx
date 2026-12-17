@@ -1,25 +1,44 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, BadgeCheck, FileText, FolderOpen } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowLeft, Clock3, Gauge } from "lucide-react";
 import { backendFetch } from "@/lib/backend";
-import { formatDayLabel } from "@/lib/chart";
-import type { ApplicationSummary, DailyUsage, SpecialPeriod, WeeklySchedule } from "@/lib/types";
+import { changeAgainst, formatDayLabel } from "@/lib/chart";
+import { formatDuration } from "@/lib/format";
 import { applicationNowState } from "@/lib/status";
-import { ApplicationIcon } from "@/components/application-icon";
-import { AutoRefresh } from "@/components/auto-refresh";
+import type { ApplicationSummary, DailyUsage, SpecialPeriod, WeeklySchedule } from "@/lib/types";
 import { ApplicationBlock } from "@/components/application-block";
+import { ApplicationIcon } from "@/components/application-icon";
 import { DailyUsageChart } from "@/components/charts/daily-usage-chart";
 import { GiveExtraTime } from "@/components/give-extra-time";
-import { ScheduleCard } from "@/components/schedule-card";
-import { NowCard, PageSection, StateBadge } from "@/components/status-panel";
+import { InteractiveScheduleCard } from "@/components/interactive-schedule-card";
+import { StatCard } from "@/components/stat-card";
+import { NowCard } from "@/components/status-ui";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { EmptyState } from "@/components/ui/empty-state";
 
-type Detail = {
+export const metadata: Metadata = { title: "Application" };
+
+type ApplicationDetail = {
   id: string;
   device: { id: string; name: string };
-  application: { displayName: string; executableName: string; productName: string | null; company: string | null; signaturePublisher: string | null; originalFilename: string | null; packageFamilyName: string | null };
-  executablePath: string; fileVersion: string | null; sha256: string | null; firstSeenUtc: string; lastSeenUtc: string; hasIcon: boolean;
+  application: {
+    displayName: string;
+    executableName: string;
+    productName: string | null;
+    company: string | null;
+    signaturePublisher: string | null;
+    originalFilename: string | null;
+    packageFamilyName: string | null;
+  };
+  executablePath: string;
+  fileVersion: string | null;
+  sha256: string | null;
+  firstSeenUtc: string;
+  lastSeenUtc: string;
+  hasIcon: boolean;
   rule: { manuallyBlocked: boolean; dailyLimitSeconds: number | null; schedule: WeeklySchedule };
   usage: DailyUsage[];
 };
@@ -36,10 +55,15 @@ type ApplicationStatistics = {
 
 const days = 14;
 
+/** A named locale, and UTC spelled out: the reader's own would make the server's render and the browser's disagree. */
+function formatInstant(value: string) {
+  return `${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value))} UTC`;
+}
+
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [detail, statistics] = await Promise.all([
-    backendFetch<Detail>(`/api/applications/${id}`),
+    backendFetch<ApplicationDetail>(`/api/applications/${id}`),
     backendFetch<ApplicationStatistics>(`/api/statistics/applications/${id}?days=${days}`),
   ]);
   const [periods, applications] = await Promise.all([
@@ -48,94 +72,142 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     // today, a special period's included.
     backendFetch<ApplicationSummary[]>(`/api/applications?deviceId=${detail.device.id}`),
   ]);
+
   const summary = applications.find(application => application.id === id);
-  // The last day of the range is the PC's own today, which is the one the child is still adding to.
+  const { application, rule } = detail;
+  // The last day of the range is the PC's own today, the one the child is still adding to.
   const today = statistics.to;
-  const todaySeconds = statistics.daily.find(item => item.date === today)?.activeSeconds ?? 0;
-  const metadata = [
-    { label: "Executable path", value: detail.executablePath, icon: FolderOpen },
-    { label: "Signed publisher", value: detail.application.signaturePublisher ?? "Not available", icon: BadgeCheck },
-    { label: "Version / original file", value: `${detail.fileVersion ?? "Unknown"} · ${detail.application.originalFilename ?? detail.application.executableName}`, icon: FileText },
-  ];
-  const limitToday = summary ? summary.dailyLimitSeconds : detail.rule.dailyLimitSeconds;
+  const todaySeconds = summary?.todayActiveSeconds ?? statistics.daily.find(item => item.date === today)?.activeSeconds ?? 0;
+  const limitToday = summary ? summary.dailyLimitSeconds : rule.dailyLimitSeconds;
   const now = applicationNowState({
-    manuallyBlocked: detail.rule.manuallyBlocked,
+    manuallyBlocked: rule.manuallyBlocked,
     dailyLimitSeconds: limitToday,
     todayActiveSeconds: todaySeconds,
-    scheduleConfigured: summary?.scheduleConfigured ?? detail.rule.schedule.days.length > 0,
+    scheduleConfigured: summary?.scheduleConfigured ?? rule.schedule.days.length > 0,
     withinSchedule: summary?.withinSchedule ?? true,
     localDate: summary?.localDate ?? today,
     extraTimeUntilLocal: summary?.extraTimeUntilLocal ?? null,
   });
   const activePeriod = periods.find(period => period.isActive);
+  const trend = changeAgainst(statistics.totalActiveSeconds, statistics.previousTotalActiveSeconds);
+  const range = `${formatDayLabel(statistics.from)} to ${formatDayLabel(statistics.to)}`;
+  const subtitle = application.signaturePublisher ?? application.company ?? application.executableName;
+
+  const identity: { label: string; value: string | null; mono?: boolean }[] = [
+    { label: "Executable path", value: detail.executablePath, mono: true },
+    { label: "Signed publisher", value: application.signaturePublisher ?? "Not signed" },
+    { label: "Version", value: detail.fileVersion ?? "Unknown" },
+    { label: "Original filename", value: application.originalFilename ?? application.executableName },
+    { label: "Package family", value: application.packageFamilyName, mono: true },
+    { label: "SHA-256", value: detail.sha256, mono: true },
+    { label: "First seen", value: formatInstant(detail.firstSeenUtc) },
+    { label: "Last seen", value: formatInstant(detail.lastSeenUtc) },
+  ];
+
   return (
     <>
-      <AutoRefresh seconds={30} />
-      <Button variant="ghost" size="sm" className="mb-4 -ml-2" nativeButton={false} render={<Link href="/applications" />}><ArrowLeft data-icon="inline-start" />Applications</Button>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <ApplicationIcon applicationId={id} displayName={detail.application.displayName} hasIcon={detail.hasIcon} size="large" />
-          <div className="min-w-0 flex-1">
-            <p className="mb-1 text-xs font-medium tracking-wide text-primary uppercase">{detail.device.name}</p>
-            <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{detail.application.displayName}</h1>
-            <p className="mt-1 truncate text-sm text-muted-foreground">{detail.application.signaturePublisher ?? detail.application.company ?? detail.application.executableName}</p>
+      <Button variant="ghost" size="sm" className="mb-3 -ml-2" nativeButton={false} render={<Link href="/applications" />}>
+        <ArrowLeft />
+        Applications
+      </Button>
+
+      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <ApplicationIcon applicationId={id} displayName={application.displayName} hasIcon={detail.hasIcon} size="lg" />
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-semibold tracking-wide text-primary uppercase">{detail.device.name}</p>
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-ink">{application.displayName}</h1>
+            <p className="truncate text-sm text-ink-muted">{subtitle}</p>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-start gap-2">
-          <GiveExtraTime size="xl" targets={[{ deviceId: detail.device.id, deviceApplicationId: id, label: detail.application.displayName }]} />
-          <ApplicationBlock size="xl" applicationId={id} displayName={detail.application.displayName} blocked={detail.rule.manuallyBlocked} />
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <GiveExtraTime variant="outline" size="lg" targets={[{ deviceId: detail.device.id, deviceApplicationId: id, label: application.displayName }]} />
+          <ApplicationBlock size="lg" applicationId={id} displayName={application.displayName} blocked={rule.manuallyBlocked} />
         </div>
-      </div>
+      </header>
 
-      <PageSection label="Status">
+      <section aria-label="Status" className="mb-8 grid gap-4">
         <NowCard
           state={now}
           usedSeconds={todaySeconds}
           limitSeconds={limitToday}
-          badges={activePeriod && <StateBadge tone="ok">{activePeriod.name} in force</StateBadge>}
+          badges={activePeriod && <Badge variant="brand">{activePeriod.name} in force</Badge>}
         />
-      </PageSection>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <StatCard
+            label={`Last ${days} days`}
+            value={formatDuration(statistics.totalActiveSeconds)}
+            icon={Clock3}
+            trend={trend}
+            trendLabel={trend == null ? range : `vs the previous ${days} days`}
+          />
+          <StatCard label="Daily average" value={formatDuration(statistics.dailyAverageSeconds)} icon={Gauge} detail={`Across ${statistics.days} days`} />
+        </div>
+      </section>
 
-      <PageSection label="History">
+      <section aria-label="History" className="mb-8">
         <Card>
           <CardHeader>
             <CardTitle>Daily active time</CardTitle>
             <CardDescription>
-              {formatDayLabel(statistics.from)} — {formatDayLabel(statistics.to)} · the dashed line is the average
-              {detail.rule.dailyLimitSeconds ? ", the red one this application's daily limit" : ""}
+              {range} · the dashed line is the average{limitToday != null ? ", the red one the daily limit" : ""}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {statistics.totalActiveSeconds > 0 ? (
-              <DailyUsageChart daily={statistics.daily} limitSeconds={detail.rule.dailyLimitSeconds} today={today} height={240} />
+              <DailyUsageChart daily={statistics.daily} limitSeconds={rule.dailyLimitSeconds} today={today} height={260} />
             ) : (
-              <p className="py-14 text-center text-sm text-muted-foreground">No foreground time has been recorded for these days.</p>
+              <EmptyState
+                icon={<Clock3 />}
+                title="Nothing recorded"
+                description="No foreground time has been reported for this application in the last 14 days."
+                className="border-0 py-10"
+              />
             )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader><CardTitle>Application details</CardTitle><CardDescription>Identity information reported by Windows.</CardDescription></CardHeader>
-          <CardContent>
-            {metadata.map(({ label, value, icon: Icon }, index) => (
-              <div key={label}>{index > 0 && <Separator />}<div className="flex gap-3 py-3"><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-0.5 break-all text-sm font-medium">{value}</p></div></div></div>
-            ))}
-          </CardContent>
-        </Card>
-      </PageSection>
+      </section>
 
-      <PageSection label="Settings">
-        <ScheduleCard
-          scheduleEndpoint={`/api/backend/applications/${id}/schedule`}
-          limitEndpoint={`/api/backend/applications/${id}/limit`}
-          schedule={detail.rule.schedule}
+      <section aria-label="Settings" className="grid gap-4">
+        <InteractiveScheduleCard
+          scheduleEndpoint={`/applications/${id}/schedule`}
+          limitEndpoint={`/applications/${id}/limit`}
+          schedule={rule.schedule}
           periods={periods}
           deviceId={detail.device.id}
           deviceApplicationId={id}
-          dailyLimitSeconds={detail.rule.dailyLimitSeconds}
-          scope={detail.application.displayName}
+          dailyLimitSeconds={rule.dailyLimitSeconds}
+          scope={application.displayName}
           description="How long and when the application may be used. It closes when its time or its current range runs out."
         />
-      </PageSection>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Technical identity</CardTitle>
+            <CardDescription>What Windows reports about this application. Rules follow the identity, so updates and moves do not lose them.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+              {identity.map(item => (
+                <Fact key={item.label} label={item.label} mono={item.mono} wide={item.label === "Executable path" || item.label === "SHA-256"}>
+                  {item.value}
+                </Fact>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      </section>
     </>
+  );
+}
+
+/** One line of the identity list; a fact Windows did not report is left out rather than shown empty. */
+function Fact({ label, mono, wide, children }: { label: string; mono?: boolean; wide?: boolean; children: ReactNode }) {
+  if (children == null || children === "") return null;
+  return (
+    <div className={wide ? "md:col-span-2" : undefined}>
+      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
+      <dd className={mono ? "mt-0.5 font-mono text-xs break-all text-ink" : "mt-0.5 text-sm font-medium break-words text-ink"}>{children}</dd>
+    </div>
   );
 }

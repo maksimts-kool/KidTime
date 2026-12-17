@@ -1,21 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, CloudDownload, CloudOff, MonitorCheck, RefreshCw, TriangleAlert, UserRound, UserRoundX, Wifi } from "lucide-react";
 import { backendFetch } from "@/lib/backend";
 import { formatSeen } from "@/lib/format";
 import { describeTodayWindows } from "@/lib/schedule";
-import { deviceNowState } from "@/lib/status";
+import { deviceNowState, type StatusTone } from "@/lib/status";
 import type { DeviceDetail, DeviceSummary, SpecialPeriod } from "@/lib/types";
-import { AutoRefresh } from "@/components/auto-refresh";
 import { DeviceRuleEditor } from "@/components/device-rule-editor";
 import { GiveExtraTime } from "@/components/give-extra-time";
+import { InteractiveScheduleCard } from "@/components/interactive-schedule-card";
 import { PageHeader } from "@/components/page-header";
 import { QuickBlock } from "@/components/quick-block";
 import { RemoveDevice } from "@/components/remove-device";
-import { ScheduleCard } from "@/components/schedule-card";
 import { ScheduleStrip } from "@/components/schedule-strip";
-import { ActionRow, NowCard, PageSection, StateBadge, StatusTile, type StatusTone } from "@/components/status-panel";
+import { NowCard, StatusTile } from "@/components/status-ui";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+
+export const metadata: Metadata = { title: "Device" };
 
 export default async function DevicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,6 +33,7 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
   const { device, rules } = detail;
   const online = device.isOnline;
   const synced = device.appliedRuleRevision >= rules.revision;
+  const faults = summary?.unresolvedFaults ?? 0;
 
   const update: { value: string; hint: string; tone: StatusTone } = !device.agentVersion
     ? { value: "Not reported yet", hint: "Appears after the PC's first sync.", tone: "idle" }
@@ -42,40 +46,41 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
           : device.latestAgentVersion
             ? { value: `v${device.agentVersion}`, hint: `v${device.latestAgentVersion} is published; it installs on its own within minutes.`, tone: "warn" }
             : { value: `v${device.agentVersion}`, hint: "No release is published on this server.", tone: "idle" };
-  const faults = summary?.unresolvedFaults ?? 0;
 
   return (
     <>
-      <AutoRefresh seconds={30} />
-      <Button variant="ghost" size="sm" className="mb-4 -ml-2" nativeButton={false} render={<Link href="/devices" />}><ArrowLeft data-icon="inline-start" />Devices</Button>
+      <Button variant="ghost" size="sm" className="mb-3 -ml-2" nativeButton={false} render={<Link href="/devices" />}>
+        <ArrowLeft />
+        Devices
+      </Button>
       <PageHeader
         eyebrow="Device"
         title={device.name}
         description={`${device.windowsVersion} · ${device.timeZoneId}`}
-        actions={(
+        actions={
           <>
-            <GiveExtraTime size="xl" targets={[{ deviceId: id, deviceApplicationId: null, label: "PC screen time" }]} />
-            <QuickBlock size="xl" deviceId={id} blocked={rules.manuallyBlocked} />
+            <GiveExtraTime variant="outline" size="lg" targets={[{ deviceId: id, deviceApplicationId: null, label: "PC screen time" }]} />
+            <QuickBlock size="lg" deviceId={id} blocked={rules.manuallyBlocked} nowMinuteOfDay={summary?.schedule.nowMinuteOfDay} />
           </>
-        )}
+        }
       />
 
-      <PageSection label="Status">
+      <section aria-label="Status" className="mb-8 grid gap-4">
         {summary && (
           <NowCard
             state={deviceNowState(summary)}
             usedSeconds={summary.todayActiveSeconds}
             limitSeconds={summary.dailyLimitSeconds}
-            badges={(
+            badges={
               <>
-                {summary.schedule.specialPeriod && <StateBadge tone="ok">{summary.schedule.specialPeriod.name} in force</StateBadge>}
-                {online && summary.foregroundApplication && <StateBadge>Using {summary.foregroundApplication}</StateBadge>}
+                {summary.schedule.specialPeriod && <Badge variant="brand">{summary.schedule.specialPeriod.name} in force</Badge>}
+                {online && summary.foregroundApplication && <Badge variant="outline">Using {summary.foregroundApplication}</Badge>}
               </>
-            )}
+            }
           >
             {summary.schedule.configured && (
               <div>
-                <p className="mb-1 text-xs text-muted-foreground tabular-nums">{describeTodayWindows(summary)}</p>
+                <p className="tabular mb-1.5 text-xs text-ink-muted">{describeTodayWindows(summary)}</p>
                 <ScheduleStrip windows={summary.schedule.todayWindows} nowMinute={summary.schedule.nowMinuteOfDay} />
               </div>
             )}
@@ -87,9 +92,13 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
             icon={online ? Wifi : CloudOff}
             tone={online ? "ok" : "warn"}
             value={online ? "Online" : "Offline"}
-            hint={online
-              ? device.loggedInUser ? `Signed in as ${device.loggedInUser}.` : "Nobody is signed in."
-              : `Last seen ${formatSeen(device.lastSeenUtc).toLowerCase()}. Cached rules keep applying.`}
+            hint={
+              online
+                ? device.loggedInUser
+                  ? `Signed in as ${device.loggedInUser}.`
+                  : "Nobody is signed in."
+                : `Last seen ${formatSeen(device.lastSeenUtc).toLowerCase()}. Cached rules keep applying.`
+            }
           />
           <StatusTile
             label="Rules on the PC"
@@ -113,36 +122,36 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
             tone={faults ? "bad" : "ok"}
             value={faults ? `${faults} waiting` : "None"}
             hint={faults ? "Open the error log to see what went wrong." : "Nothing has gone wrong on this PC."}
-            href={faults ? "/diagnostics" : undefined}
+            href={faults ? `/diagnostics?deviceId=${id}` : undefined}
           />
         </div>
-      </PageSection>
+      </section>
 
-      <PageSection label="Settings">
-        <ScheduleCard
-          scheduleEndpoint={`/api/backend/devices/${id}/schedule`}
-          limitEndpoint={`/api/backend/devices/${id}/limit`}
+      <section aria-label="Settings" className="grid gap-4">
+        <InteractiveScheduleCard
+          scheduleEndpoint={`/devices/${id}/schedule`}
+          limitEndpoint={`/devices/${id}/limit`}
           schedule={rules.schedule}
           periods={periods}
           deviceId={id}
           dailyLimitSeconds={rules.dailyLimitSeconds}
           scope="the PC"
-          description="How long and when the PC may be used: every week, and differently on holidays or other dates you set."
         />
 
         <DeviceRuleEditor deviceId={id} rule={rules} accounts={detail.availableWindowsUsers} />
 
-        <Card className="ring-destructive/30">
-          <CardContent>
-            <ActionRow
-              title="Remove this PC"
-              description="Deletes its rules, history and credentials from the server. KidTime stays installed on the PC until it is removed there."
-            >
-              <RemoveDevice deviceId={id} deviceName={device.name} />
-            </ActionRow>
+        <Card className="border-bad-border">
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-ink">Remove this PC</h2>
+              <p className="text-sm text-pretty text-ink-muted">
+                Deletes its rules, history and credentials from the server. KidTime stays installed on the PC until it is removed there.
+              </p>
+            </div>
+            <RemoveDevice deviceId={id} deviceName={device.name} />
           </CardContent>
         </Card>
-      </PageSection>
+      </section>
     </>
   );
 }

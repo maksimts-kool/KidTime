@@ -1,0 +1,325 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:KidTime.Ui"
+        x:Class="KidTime.Setup.SetupWindow"
+        Title="KidTime Setup"
+        Width="780"
+        Height="720"
+        MinWidth="700"
+        MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="#F6F7F9"
+        RequestedThemeVariant="Light"
+        Icon="avares://KidTimeSetup/KidTime.ico">
+    <Window.Styles>
+        <Style Selector="TextBlock.fieldLabel">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector="TextBlock.summaryLabel">
+            <Setter Property="Margin" Value="0,7" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="#64748B" />
+        </Style>
+        <Style Selector="TextBlock.summaryValue">
+            <Setter Property="Margin" Value="0,7" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Border.stepCircle">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style Selector="Border.checkBadge">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Background" Value="#EFF6FF" />
+            <Setter Property="CornerRadius" Value="15" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Header: brand, title, and the three-step stepper -->
+        <StackPanel Grid.Row="0" Margin="32,28,32,18" Spacing="22">
+            <Grid ColumnDefinitions="Auto,*">
+                <Border Width="48"
+                        Height="48"
+                        Margin="0,0,16,0"
+                        Background="#2563EB"
+                        CornerRadius="14">
+                    <PathIcon Width="26"
+                              Height="26"
+                              Data="{x:Static ui:Icons.Shield}"
+                              Foreground="#FFFFFF" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock Classes="h1" Text="Connect this PC to KidTime" />
+                    <TextBlock Classes="body" Text="Fill in the details from Add device in the parent web panel, choose the child account, then connect." />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <Border x:Name="Step1Circle" Classes="stepCircle">
+                        <Grid>
+                            <TextBlock x:Name="Step1Number" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="1" />
+                            <PathIcon x:Name="Step1Check" Width="16" Height="16" Data="{x:Static ui:Icons.Check}" Foreground="#FFFFFF" IsVisible="False" />
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="Step1Label" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="Connection" />
+                </StackPanel>
+                <Border x:Name="Connector1" Grid.Column="1" Height="2" Margin="14,0" VerticalAlignment="Center" CornerRadius="1" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Border x:Name="Step2Circle" Classes="stepCircle">
+                        <Grid>
+                            <TextBlock x:Name="Step2Number" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="2" />
+                            <PathIcon x:Name="Step2Check" Width="16" Height="16" Data="{x:Static ui:Icons.Check}" Foreground="#FFFFFF" IsVisible="False" />
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="Step2Label" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="Child account" />
+                </StackPanel>
+                <Border x:Name="Connector2" Grid.Column="3" Height="2" Margin="14,0" VerticalAlignment="Center" CornerRadius="1" />
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                    <Border x:Name="Step3Circle" Classes="stepCircle">
+                        <Grid>
+                            <TextBlock x:Name="Step3Number" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="3" />
+                            <PathIcon x:Name="Step3Check" Width="16" Height="16" Data="{x:Static ui:Icons.Check}" Foreground="#FFFFFF" IsVisible="False" />
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="Step3Label" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="Connect" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="32,0,32,24">
+
+                <!-- Step 1: required connection details -->
+                <StackPanel x:Name="ConnectionStep" Spacing="16">
+                    <Border Classes="card">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="fieldLabel" Text="Server URL" />
+                            <TextBlock Classes="caption" Text="The HTTPS address of the parent PC, exactly as Add device shows it. Required." />
+                            <TextBox x:Name="ServerUrlBox"
+                                     Margin="0,6,0,0"
+                                     AutomationProperties.Name="Server URL"
+                                     Watermark="https://parent-pc:5081" />
+                            <TextBlock x:Name="ServerUrlError" Classes="fieldError" IsVisible="False" />
+
+                            <TextBlock Margin="0,18,0,0" Classes="fieldLabel" Text="Enrollment code" />
+                            <TextBlock Classes="caption" Text="Paste the one-time code from Add device. Required. A full setup code also fills the server URL for you." />
+                            <TextBox x:Name="EnrollmentCodeBox"
+                                     Margin="0,6,0,0"
+                                     MinHeight="84"
+                                     AcceptsReturn="False"
+                                     AutomationProperties.Name="Enrollment code"
+                                     FontFamily="Cascadia Mono, Consolas"
+                                     FontSize="13"
+                                     TextWrapping="Wrap"
+                                     VerticalContentAlignment="Top"
+                                     Watermark="KTS1… or KT1…" />
+                            <TextBlock x:Name="EnrollmentCodeError" Classes="fieldError" IsVisible="False" />
+                        </StackPanel>
+                    </Border>
+
+                    <ui:InfoBanner x:Name="ConnectionInfo" />
+
+                    <StackPanel Margin="4,2,0,0" Orientation="Horizontal" Spacing="10">
+                        <PathIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Data="{x:Static ui:Icons.Lock}" Foreground="#64748B" />
+                        <TextBlock MaxWidth="600" Classes="caption" Text="The code expires, works once, and carries the server certificate fingerprint so this PC only ever trusts your own KidTime server." />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Step 2: required Windows account -->
+                <StackPanel x:Name="AccountStep" Spacing="16" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Margin="0,0,16,0" Spacing="4">
+                                    <TextBlock Classes="fieldLabel" Text="Child account" />
+                                    <TextBlock Classes="caption" Text="KidTime controls this one Windows profile. Required. Administrator and disabled accounts are never offered." />
+                                </StackPanel>
+                                <Button x:Name="RefreshAccountsButton"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Top"
+                                        Classes="secondary">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Width="16" Height="16" Data="{x:Static ui:Icons.Refresh}" />
+                                        <TextBlock Text="Refresh" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <ui:InfoBanner x:Name="AccountsInfo" />
+
+                            <ItemsControl x:Name="AccountItems" Margin="0,6,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton Classes="accountCard"
+                                                     GroupName="ChildAccount"
+                                                     Tag="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Width="38"
+                                                        Height="38"
+                                                        Margin="0,0,14,0"
+                                                        Background="#EFF6FF"
+                                                        CornerRadius="19">
+                                                    <PathIcon Width="20"
+                                                              Height="20"
+                                                              Data="{x:Static ui:Icons.Person}"
+                                                              Foreground="#2563EB" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="#0F172A"
+                                                               Text="{Binding DisplayName}" />
+                                                    <TextBlock FontSize="12"
+                                                               Foreground="#64748B"
+                                                               Text="{Binding AccountName}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Margin="4,2,0,0" Orientation="Horizontal" Spacing="10">
+                        <PathIcon Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top" Data="{x:Static ui:Icons.Person}" Foreground="#64748B" />
+                        <TextBlock MaxWidth="600" Classes="caption" Text="The account is stored by Windows security identifier, so renaming it later does not widen what KidTime controls. You can change it in the web panel." />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Step 3: review and connect -->
+                <StackPanel x:Name="ConnectStep" Spacing="16" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="fieldLabel" Text="Review" />
+                            <TextBlock Classes="caption" Text="Check these details before this PC connects to your KidTime server." />
+                            <Grid Margin="0,10,0,0" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                                <TextBlock Grid.Row="0" Classes="summaryLabel" Text="This PC" />
+                                <TextBlock x:Name="SummaryComputer" Grid.Row="0" Grid.Column="1" Classes="summaryValue" />
+                                <TextBlock Grid.Row="1" Classes="summaryLabel" Text="Windows" />
+                                <TextBlock x:Name="SummaryWindows" Grid.Row="1" Grid.Column="1" Classes="summaryValue" />
+                                <TextBlock Grid.Row="2" Classes="summaryLabel" Text="KidTime server" />
+                                <TextBlock x:Name="SummaryServer" Grid.Row="2" Grid.Column="1" Classes="summaryValue" />
+                                <TextBlock Grid.Row="3" Classes="summaryLabel" Text="Child account" />
+                                <TextBlock x:Name="SummaryAccount" Grid.Row="3" Grid.Column="1" Classes="summaryValue" />
+                                <TextBlock Grid.Row="4" Classes="summaryLabel" Text="Install location" />
+                                <TextBlock x:Name="SummaryLocation" Grid.Row="4" Grid.Column="1" Classes="summaryValue" Text="C:\Program Files\KidTime" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="14">
+                            <TextBlock Classes="fieldLabel" Text="What happens next" />
+                            <StackPanel Orientation="Horizontal" Spacing="0">
+                                <Border Classes="checkBadge">
+                                    <PathIcon Width="16" Height="16" Data="{x:Static ui:Icons.Download}" Foreground="#2563EB" />
+                                </Border>
+                                <TextBlock VerticalAlignment="Center" MaxWidth="560" Classes="body" Text="Install the KidTime service files and protect them from the child account." />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="0">
+                                <Border Classes="checkBadge">
+                                    <PathIcon Width="16" Height="16" Data="{x:Static ui:Icons.Connection}" Foreground="#2563EB" />
+                                </Border>
+                                <TextBlock VerticalAlignment="Center" MaxWidth="560" Classes="body" Text="Redeem the one-time code over a certificate-pinned HTTPS connection." />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="0">
+                                <Border Classes="checkBadge">
+                                    <PathIcon Width="16" Height="16" Data="{x:Static ui:Icons.Play}" Foreground="#2563EB" />
+                                </Border>
+                                <TextBlock VerticalAlignment="Center" MaxWidth="560" Classes="body" Text="Start the KidTimeControl service so limits apply after every restart." />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="0">
+                                <Border Classes="checkBadge">
+                                    <PathIcon Width="16" Height="16" Data="{x:Static ui:Icons.Shield}" Foreground="#2563EB" />
+                                </Border>
+                                <TextBlock VerticalAlignment="Center" MaxWidth="560" Classes="body" Text="Windows Defender, UAC, and the firewall are left exactly as they are." />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <ui:InfoBanner x:Name="ConnectError" />
+                </StackPanel>
+
+                <!-- Completion -->
+                <StackPanel x:Name="DoneStep" Margin="0,48,0,0" Spacing="10" IsVisible="False">
+                    <Border Width="80"
+                            Height="80"
+                            HorizontalAlignment="Center"
+                            Background="#059669"
+                            CornerRadius="40">
+                        <PathIcon Width="40"
+                                  Height="40"
+                                  Data="{x:Static ui:Icons.Check}"
+                                  Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Margin="0,12,0,0"
+                               HorizontalAlignment="Center"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               Foreground="#0F172A"
+                               Text="This PC is connected" />
+                    <TextBlock x:Name="DoneDetail"
+                               MaxWidth="520"
+                               HorizontalAlignment="Center"
+                               Classes="body"
+                               TextAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <Border Grid.Row="2"
+                Padding="32,16"
+                Background="#FFFFFF"
+                BorderBrush="#E5E7EB"
+                BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="9">
+                    <TextBlock x:Name="StatusText"
+                               Classes="caption"
+                               Text="Step 1 of 3 · Enter the connection details" />
+                    <ui:ThinProgressBar x:Name="InstallProgress"
+                                        Width="320"
+                                        Height="6"
+                                        HorizontalAlignment="Left"
+                                        IsVisible="False" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="BackButton"
+                            MinWidth="104"
+                            Classes="secondary"
+                            Content="Back"
+                            IsEnabled="False" />
+                    <Button x:Name="NextButton" MinWidth="140" Classes="primary">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="NextText" Text="Next" />
+                            <PathIcon x:Name="NextIcon" Width="16" Height="16" Data="{x:Static ui:Icons.ArrowRight}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="FinishButton"
+                            MinWidth="140"
+                            Classes="primary"
+                            Content="Finish"
+                            IsVisible="False" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

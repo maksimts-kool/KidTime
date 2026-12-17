@@ -1,10 +1,14 @@
-import { ExternalLink, Globe, ShieldCheck, ShieldOff, TriangleAlert } from "lucide-react";
+import type { Metadata } from "next";
+import { CalendarClock, ExternalLink, EyeOff, Globe, Lock, LockOpen, ShieldCheck, ShieldOff, TriangleAlert, type LucideIcon } from "lucide-react";
 import { backendFetch } from "@/lib/backend";
 import type { DnsFilterCategoryKind, DnsFiltering } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
+import { Badge, toneStyles } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export const metadata: Metadata = { title: "Web filtering" };
 
 /**
  * The same categories the child's Internet tab names, in the parent's language. They are read out
@@ -21,6 +25,80 @@ const categoryLabels: Record<DnsFilterCategoryKind, string> = {
   Other: "Other lists",
 };
 
+type Tone = keyof typeof toneStyles;
+
+/** A named locale with UTC spelled out, so the server's render and the browser's cannot disagree. */
+function formatInstant(value: string) {
+  return `${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value))} UTC`;
+}
+
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** 0 = Sunday. Runs of days read as ranges ("Mon–Fri"), because a list of five names is slower to read than two. */
+function describeDays(days: number[]) {
+  const unique = [...new Set(days)].sort((a, b) => a - b);
+  if (unique.length === 0 || unique.length === 7) return "Every day";
+  const weekdays = [1, 2, 3, 4, 5];
+  if (unique.length === 5 && weekdays.every(day => unique.includes(day))) return "Mon–Fri";
+  if (unique.length === 2 && unique.includes(0) && unique.includes(6)) return "Weekends";
+  // Monday first, so a run that ends on Sunday still reads as one.
+  const ordered = [1, 2, 3, 4, 5, 6, 0].filter(day => unique.includes(day));
+  const runs: number[][] = [];
+  for (const day of ordered) {
+    const last = runs[runs.length - 1];
+    const previous = last?.[last.length - 1];
+    if (last && previous !== undefined && ((previous + 1) % 7 === day)) last.push(day);
+    else runs.push([day]);
+  }
+  return runs.map(run => (run.length > 2 ? `${dayNames[run[0]]}–${dayNames[run[run.length - 1]]}` : run.map(day => dayNames[day]).join(", "))).join(", ");
+}
+
+type Hero = {
+  tone: Tone;
+  icon: LucideIcon;
+  badge: string;
+  title: string;
+  detail: string;
+};
+
+function describe(filtering: DnsFiltering): Hero {
+  const group = filtering.groupName ? ` “${filtering.groupName}”` : "";
+  const sites = filtering.siteGroups.length
+    ? `${filtering.siteGroups.length} ${filtering.siteGroups.length === 1 ? "group of sites is" : "groups of sites are"} on a timetable of their own.`
+    : "No group of sites is on a timetable of its own.";
+
+  switch (filtering.state) {
+    case "Active":
+      return { tone: "ok", icon: ShieldCheck, badge: "On", title: "Web filtering is on", detail: `Filtering group${group}. ${sites}` };
+    case "Inactive":
+      return {
+        tone: "idle",
+        icon: ShieldOff,
+        badge: "Off",
+        title: "Web filtering is off",
+        detail: "The DNS server answers, but nothing is being filtered for this household. Blocking is switched off, or no filtering group covers it.",
+      };
+    case "Unreachable":
+      return {
+        tone: "warn",
+        icon: TriangleAlert,
+        badge: "No answer",
+        title: "The DNS server did not answer",
+        detail:
+          "Filtering itself is unaffected, because it runs on the DNS server and not here. KidTime has not managed to read it once, so there is nothing to describe yet. The usual cause is the certificate pin or the credentials.",
+      };
+    default:
+      return {
+        tone: "idle",
+        icon: Globe,
+        badge: "Not set up",
+        title: "No DNS server is connected",
+        detail:
+          "Fill in KIDTIME_DNS_API_URL, KIDTIME_DNS_USERNAME and KIDTIME_DNS_PASSWORD in the server's .env to point KidTime at your Technitium DNS Companion. Until then the child's PC shows no Internet tab.",
+      };
+  }
+}
+
 /**
  * The parent's door to the DNS server, and nothing more. Web filtering is configured in
  * Technitium's own console - lists, groups and timetables all live there - and a second editor in
@@ -32,7 +110,11 @@ const categoryLabels: Record<DnsFilterCategoryKind, string> = {
  */
 export default async function FilteringPage() {
   const filtering = await backendFetch<DnsFiltering>("/api/dns");
-  const tone = describe(filtering);
+  const hero = describe(filtering);
+  const HeroIcon = hero.icon;
+  // A stale read is still the filtering that was in force, so its state is kept and the warning is added to it.
+  const tone: Tone = filtering.isStale ? "warn" : hero.tone;
+  const read = filtering.retrievedAtUtc ? formatInstant(filtering.retrievedAtUtc) : null;
 
   return (
     <>
@@ -42,137 +124,144 @@ export default async function FilteringPage() {
         description="Website filtering runs on your Technitium DNS server and covers every device in the house, not only the enrolled PCs. Set it up there; this page only tells you where it stands."
       />
 
-      <Card>
-        <CardContent className="flex flex-col gap-6 px-6 py-8 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-4">
-            <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${tone.chip}`}>
-              <tone.icon className="size-6" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-medium">{tone.title}</h2>
-                <Badge variant={tone.badge}>{tone.badgeLabel}</Badge>
+      <div className="grid gap-4">
+        <Card>
+          <CardContent className="grid gap-5">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 items-start gap-4">
+                <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl border", toneStyles[tone])}>
+                  <HeroIcon aria-hidden="true" className="size-6" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-semibold tracking-tight text-ink">{hero.title}</h2>
+                    <Badge variant={hero.tone} dot>
+                      {hero.badge}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 max-w-xl text-sm text-pretty text-ink-secondary">{hero.detail}</p>
+                  {read && !filtering.isStale && <p className="tabular mt-2 text-xs text-ink-muted">Last read {read}</p>}
+                </div>
               </div>
-              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">{tone.detail}</p>
-              {filtering.categories.length > 0 && (
-                <>
-                  <p className="mt-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">Always blocked</p>
-                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                    {filtering.categories.map(category => (
-                      <li key={category.kind}>
-                        <Badge variant="outline" className="font-normal">
-                          {categoryLabels[category.kind]}
-                          {category.listCount > 1 && <span className="text-muted-foreground">×{category.listCount}</span>}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                </>
+              {filtering.consoleUrl && (
+                <Button size="lg" className="shrink-0" nativeButton={false} render={<a href={filtering.consoleUrl} target="_blank" rel="noreferrer noopener" />}>
+                  Open DNS console
+                  <ExternalLink />
+                </Button>
               )}
-              {tone.footnote && <p className="mt-3 text-xs text-muted-foreground">{tone.footnote}</p>}
             </div>
-          </div>
-          {filtering.consoleUrl ? (
-            <Button
-              size="lg"
-              className="shrink-0"
-              render={
-                <a href={filtering.consoleUrl} target="_blank" rel="noreferrer noopener">
-                  Open DNS console <ExternalLink data-icon="inline-end" />
-                </a>
-              }
-            />
-          ) : null}
-        </CardContent>
-      </Card>
 
-      <Card className="mt-4">
-        <CardContent className="grid gap-4 px-6 py-6 md:grid-cols-2">
-          <div className="rounded-lg border bg-muted/40 p-4">
-            <ShieldCheck className="mb-3 size-5 text-primary" aria-hidden="true" />
-            <h3 className="text-sm font-medium">What the child sees</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              The KidTime window on the controlled PC gets an Internet tab listing what is blocked all the time and
-              which sites have hours of their own, with the time they come back. It is read-only there too.
-            </p>
-          </div>
-          <div className="rounded-lg border bg-muted/40 p-4">
-            <Globe className="mb-3 size-5 text-muted-foreground" aria-hidden="true" />
-            <h3 className="text-sm font-medium">What KidTime never reads</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Query logs. KidTime reads the filter&apos;s configuration and not one line of what was looked up, so no
-              browsing history reaches this panel, the database, or the child&apos;s PC.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+            {filtering.isStale && (
+              <div role="status" className="flex items-start gap-3 rounded-xl border border-warn-border bg-warn-soft p-3.5">
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+                <p className="text-sm text-pretty text-ink-secondary">
+                  <span className="font-semibold text-ink">The DNS server is not answering.</span> This is the last answer KidTime read
+                  {read ? `, at ${read}` : ""}. Filtering itself is unaffected, and the child&rsquo;s tab keeps showing the same.
+                </p>
+              </div>
+            )}
+
+            {filtering.categories.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Always blocked</p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {filtering.categories.map(category => (
+                    <li key={category.kind}>
+                      <Badge variant="outline" className="h-7 px-3 text-sm font-medium text-ink">
+                        {categoryLabels[category.kind]}
+                        {category.listCount > 1 && <span className="tabular font-normal text-ink-muted">{category.listCount} lists</span>}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {filtering.siteGroups.length > 0 && (
+          <section aria-labelledby="groups-heading" className="grid gap-3">
+            <div>
+              <h2 id="groups-heading" className="text-base font-semibold text-ink">
+                Scheduled site groups
+              </h2>
+              <p className="text-sm text-ink-muted">Sets of sites with hours of their own. Times are the DNS server&rsquo;s.</p>
+            </div>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {filtering.siteGroups.map(group => {
+                const BlockIcon = group.isBlockedNow ? Lock : LockOpen;
+                return (
+                  <Card key={group.name} className={group.isBlockedNow ? "border-bad-border" : undefined}>
+                    <CardHeader>
+                      <CardTitle className="flex min-w-0 items-center gap-2">
+                        <BlockIcon aria-hidden="true" className={cn("size-4 shrink-0", group.isBlockedNow ? "text-bad" : "text-ok")} />
+                        <span className="truncate">{group.name}</span>
+                      </CardTitle>
+                      <CardDescription>
+                        {group.siteCount} {group.siteCount === 1 ? "site" : "sites"}
+                      </CardDescription>
+                      <div className="col-start-2 row-span-2 row-start-1 self-start justify-self-end">
+                        <Badge variant={group.isBlockedNow ? "bad" : "ok"} dot>
+                          {group.isBlockedNow ? "Blocked now" : "Available now"}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="grid gap-3">
+                      {group.windows.length > 0 ? (
+                        <ul className="grid gap-1.5">
+                          {group.windows.map((window, index) => (
+                            <li key={index} className="flex items-center justify-between gap-3 rounded-lg bg-background px-3 py-2 text-sm">
+                              <span className="text-ink-secondary">{describeDays(window.days)}</span>
+                              <span className="tabular font-medium text-ink">
+                                {window.startTime}–{window.endTime}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-ink-muted">No hours are listed for this group.</p>
+                      )}
+                      {group.changesAtUtc && (
+                        <p className="tabular flex items-center gap-1.5 text-xs text-ink-muted">
+                          <CalendarClock aria-hidden="true" className="size-3.5" />
+                          {group.isBlockedNow ? "Opens" : "Blocks"} {formatInstant(group.changesAtUtc)}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <section aria-label="Privacy" className="grid gap-3 md:grid-cols-2">
+          <Card>
+            <CardContent>
+              <span className="mb-3 flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <ShieldCheck aria-hidden="true" className="size-5" />
+              </span>
+              <h3 className="text-base font-semibold text-ink">What the child sees</h3>
+              <p className="mt-1 text-sm text-pretty text-ink-secondary">
+                The KidTime window on the controlled PC gets an Internet tab listing what is blocked all the time and which sites have
+                hours of their own, with the time they come back. It is read-only there too.
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent>
+              <span className="mb-3 flex size-10 items-center justify-center rounded-xl bg-idle-soft text-idle">
+                <EyeOff aria-hidden="true" className="size-5" />
+              </span>
+              <h3 className="text-base font-semibold text-ink">What KidTime never reads</h3>
+              <p className="mt-1 text-sm text-pretty text-ink-secondary">
+                Query logs. KidTime reads the filter&rsquo;s configuration and not one line of what was looked up, so no browsing history
+                reaches this panel, the database, or the child&rsquo;s PC.
+              </p>
+            </CardContent>
+          </Card>
+        </section>
+      </div>
     </>
   );
-}
-
-function describe(filtering: DnsFiltering) {
-  const chip = filtering.isStale ? "bg-amber-500/10 text-amber-600" : null;
-  const group = filtering.groupName ? ` “${filtering.groupName}”` : "";
-  const sites = filtering.siteGroups.length
-    ? `${filtering.siteGroups.length} ${filtering.siteGroups.length === 1 ? "group of sites is" : "groups of sites are"} on a timetable of their own.`
-    : "No group of sites is on a timetable of its own.";
-
-  switch (filtering.state) {
-    case "Active":
-      return {
-        icon: filtering.isStale ? TriangleAlert : ShieldCheck,
-        chip: chip ?? "bg-primary/10 text-primary",
-        badge: "default" as const,
-        badgeLabel: "On",
-        title: "Web filtering is on",
-        detail: `Filtering group${group}. ${sites}`,
-        footnote: lastRead(filtering.retrievedAtUtc, filtering.isStale),
-      };
-    case "Inactive":
-      return {
-        icon: filtering.isStale ? TriangleAlert : ShieldOff,
-        chip: chip ?? "bg-muted text-muted-foreground",
-        badge: "secondary" as const,
-        badgeLabel: "Off",
-        title: "Web filtering is off",
-        detail:
-          "The DNS server answers but nothing is being filtered for this household — blocking is switched off, or no filtering group covers it.",
-        footnote: lastRead(filtering.retrievedAtUtc, filtering.isStale),
-      };
-    case "Unreachable":
-      return {
-        icon: TriangleAlert,
-        chip: "bg-amber-500/10 text-amber-600",
-        badge: "secondary" as const,
-        badgeLabel: "No answer",
-        title: "The DNS server did not answer",
-        detail:
-          "Filtering itself is unaffected — it runs on the DNS server, not here. KidTime has not managed to read it once, so there is nothing to describe yet; the usual cause is the certificate pin or the credentials.",
-        footnote: null,
-      };
-    default:
-      return {
-        icon: Globe,
-        chip: "bg-muted text-muted-foreground",
-        badge: "outline" as const,
-        badgeLabel: "Not set up",
-        title: "No DNS server is connected",
-        detail:
-          "Fill in KIDTIME_DNS_API_URL, KIDTIME_DNS_USERNAME and KIDTIME_DNS_PASSWORD in the server's .env to point KidTime at your Technitium DNS Companion. Until then the child's PC shows no Internet tab.",
-        footnote: null,
-      };
-  }
-}
-
-/** A chart's dates are formatted in a named locale, and so is this - the panel is English. */
-function lastRead(retrievedAtUtc: string | null, isStale = false) {
-  if (!retrievedAtUtc) return null;
-  const read = new Date(retrievedAtUtc).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "UTC",
-  });
-  return isStale
-    ? `The DNS server is not answering — last read ${read} UTC`
-    : `Last read ${read} UTC`;
 }

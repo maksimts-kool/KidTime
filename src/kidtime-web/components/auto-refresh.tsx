@@ -2,22 +2,30 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePreferences } from "@/lib/preferences";
 
 /**
- * Re-fetches the current server-rendered page on an interval.
- *
- * A child asking for more time is waiting on an answer with minutes left on the clock, so a parent
- * who already has the page open must not have to reload it to find out. It refreshes rather than
- * subscribing to anything: the page is already a server component, and a poll every few seconds is
- * far less machinery than a second live channel into the panel.
+ * Keeps the panel current without a reload: every N seconds (the parent's own setting) it re-runs
+ * the server components - which is where the header's counts come from - and refetches any query
+ * on screen. Nothing happens while the tab is hidden, and one refresh runs when it comes back.
  */
-export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
+export function AutoRefresh() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { preferences } = usePreferences();
+  const seconds = preferences.autoRefreshSeconds;
 
   useEffect(() => {
-    const handle = setInterval(() => router.refresh(), seconds * 1000);
-    return () => clearInterval(handle);
-  }, [router, seconds]);
+    if (seconds === 0) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      router.refresh();
+      void queryClient.invalidateQueries();
+    };
+    const timer = window.setInterval(refresh, seconds * 1000);
+    return () => window.clearInterval(timer);
+  }, [seconds, router, queryClient]);
 
   return null;
 }

@@ -355,7 +355,16 @@ public sealed record TimeAllowanceStatus(
     /// Extra time granted today, already counted inside <see cref="DailyLimitSeconds"/>. It is
     /// reported separately only so the child's window can say where the difference came from.
     /// </summary>
-    int BonusSeconds = 0);
+    int BonusSeconds = 0,
+    /// <summary>
+    /// Today's allowed windows as "HH:mm–HH:mm" in the PC's own wall clock, for the 24-hour strip.
+    /// Null from an older service.
+    /// </summary>
+    IReadOnlyList<string>? TodayWindows = null,
+    /// <summary>The minute of the PC's local day at the moment this status was built.</summary>
+    int? NowMinuteOfDay = null,
+    /// <summary>The name of the special period in force today, if any.</summary>
+    string? ActiveSpecialPeriodName = null);
 
 public sealed record ApplicationTimeStatus(
     string IdentityKey,

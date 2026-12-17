@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Ban, CircleCheck } from "lucide-react";
-import { appPath } from "@/lib/paths";
-import { unreachableMessage } from "@/lib/http";
+import { toast } from "sonner";
+import { api, describeApiError } from "@/lib/api-client";
+import { useRefresh } from "@/lib/use-refresh";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -14,9 +14,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogMedia,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 /**
@@ -28,28 +26,28 @@ export function ApplicationBlock({
   applicationId,
   displayName,
   blocked,
-  size = "default",
-}: { applicationId: string; displayName: string; blocked: boolean; size?: "default" | "xl" }) {
-  const router = useRouter();
+  size = "md",
+}: {
+  applicationId: string;
+  displayName: string;
+  blocked: boolean;
+  size?: "sm" | "md" | "lg";
+}) {
+  const refresh = useRefresh();
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function set(manuallyBlocked: boolean) {
     setBusy(true);
-    setError("");
     try {
-      const response = await fetch(appPath(`/api/backend/applications/${applicationId}/rules`), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ manuallyBlocked }),
+      await api.put(`/applications/${applicationId}/rules`, { manuallyBlocked }, { fallback: "The change could not be saved." });
+      toast.success(manuallyBlocked ? `${displayName} blocked` : `${displayName} unblocked`, {
+        description: manuallyBlocked ? "It closes whenever it starts, until you unblock it." : "The child can open it again after the next sync.",
       });
-      if (!response.ok) {
-        setError("The change could not be saved.");
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError(unreachableMessage);
+      setOpen(false);
+      refresh();
+    } catch (failure) {
+      toast.error(describeApiError(failure));
     } finally {
       setBusy(false);
     }
@@ -57,34 +55,36 @@ export function ApplicationBlock({
 
   if (blocked) {
     return (
-      <div className="flex flex-col items-end gap-1">
-        <Button variant="outline" size={size} onClick={() => set(false)} disabled={busy}>
-          <CircleCheck data-icon="inline-start" />{busy ? "Sending…" : "Unblock"}
-        </Button>
-        {error && <p className="text-xs text-destructive">{error}</p>}
-      </div>
+      <Button variant="outline" size={size} onClick={() => set(false)} disabled={busy}>
+        <CircleCheck />
+        {busy ? "Unblocking…" : "Unblock"}
+      </Button>
     );
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <AlertDialog>
-        <AlertDialogTrigger render={<Button variant="destructive" size={size} disabled={busy} />}>
-          <Ban data-icon="inline-start" />Block
-        </AlertDialogTrigger>
+    <>
+      <Button variant="soft-danger" size={size} onClick={() => setOpen(true)} disabled={busy}>
+        <Ban />
+        Block
+      </Button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogMedia><Ban /></AlertDialogMedia>
             <AlertDialogTitle>Block {displayName}?</AlertDialogTitle>
-            <AlertDialogDescription>If it is open, the child gets a warning and it closes. It keeps closing whenever it starts until you unblock it.</AlertDialogDescription>
+            <AlertDialogDescription>
+              If it is open, the child gets a warning and it closes. It keeps closing whenever it starts until you unblock it.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => set(true)} disabled={busy}>{busy ? "Sending…" : "Block"}</AlertDialogAction>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            {/* The dialog closes as the request leaves; a failure is reported by a toast, which outlives it. */}
+            <AlertDialogAction disabled={busy} onClick={() => set(true)}>
+              Block
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-    </div>
+    </>
   );
 }

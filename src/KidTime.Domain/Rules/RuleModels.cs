@@ -17,6 +17,17 @@ public sealed record TimeWindow(TimeOnly Start, TimeOnly End)
     }
 }
 
+/// <summary>
+/// What today looks like on a 24-hour strip, as <see cref="RuleEvaluator.GetDayScheduleOverview"/>
+/// reads it from the schedule. Windows are "HH:mm–HH:mm" in invariant culture, ordered by start.
+/// </summary>
+public sealed record DayScheduleOverview(
+    bool ConfiguredToday,
+    int NowMinuteOfDay,
+    IReadOnlyList<string> TodayWindows,
+    string? SpecialPeriodName,
+    DateOnly? SpecialPeriodEndDate);
+
 public sealed class DaySchedule
 {
     public DayOfWeek Day { get; init; }

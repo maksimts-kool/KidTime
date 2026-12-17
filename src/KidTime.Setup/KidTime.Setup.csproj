@@ -5,17 +5,29 @@
     <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AssemblyName>KidTimeSetup</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\KidTime.SessionAgent\KidTime.ico</ApplicationIcon>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\KidTime.Domain\KidTime.Domain.csproj" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.11" />
-    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
     <EmbeddedResource Include="$(KidTimePayloadPath)" LogicalName="KidTime.Payload.zip" Condition="'$(KidTimePayloadPath)' != '' And Exists('$(KidTimePayloadPath)')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same icon the agent carries, for the window and the taskbar. -->
+    <AvaloniaResource Include="..\KidTime.SessionAgent\KidTime.ico" Link="KidTime.ico" />
+    <!-- Palette, status colours, pill, banner, thin progress bar and icons, shared with the agent. -->
+    <Compile Include="..\Shared.Avalonia\*.cs" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

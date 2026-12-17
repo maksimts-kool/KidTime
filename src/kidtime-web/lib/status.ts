@@ -1,6 +1,11 @@
 import type { ApplicationSummary, DeviceSummary } from "@/lib/types";
 import { formatDeviceClock } from "@/lib/schedule";
-import type { NowState } from "@/components/status-panel";
+
+/** How a state reads at a glance: ok = allowed, warn = restricted for now, bad = shut, idle = neutral. */
+export type StatusTone = "ok" | "warn" | "bad" | "idle";
+
+/** What a PC or an application is doing right now, in a headline and one line of detail. */
+export type NowState = { tone: StatusTone; title: string; detail: string };
 
 const limitReached: NowState = {
   tone: "bad",

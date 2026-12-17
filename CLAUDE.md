@@ -14,8 +14,8 @@ repo:
 - **Server half** (cross-platform, Docker on Ubuntu): `src/KidTime.Server` (ASP.NET Core API +
   SignalR + PostgreSQL) and `src/kidtime-web` (Next.js parent panel).
 - **Agent half** (Windows-only, installed on the controlled PC): `src/KidTime.ControlService`
-  (LocalSystem worker service — the enforcement boundary), `src/KidTime.SessionAgent` (WPF tray UI
-  in the child's session), `src/KidTime.Setup` (WPF installer, `KidTimeSetup.exe`).
+  (LocalSystem worker service — the enforcement boundary), `src/KidTime.SessionAgent` (Avalonia tray
+  UI in the child's session), `src/KidTime.Setup` (Avalonia installer, `KidTimeSetup.exe`).
 - `src/KidTime.Domain` is shared by both halves: rule models and evaluator, wire contracts,
   application identity and catalog policy, and the localized string catalog the controlled PC
   speaks from. Anything both sides must agree on belongs here.
@@ -72,7 +72,7 @@ dotnet tool run dotnet-ef migrations add <Name> --project src/KidTime.Server/Kid
 from `Admin__*`. Never `EnsureCreated` against PostgreSQL. The `Admin__*` variables seed only the
 first account; they do not rotate an existing password.
 
-Windows agent release (Windows build machine only — WPF plus IExpress):
+Windows agent release (Windows build machine only — Windows-targeted projects plus IExpress):
 
 ```powershell
 ./scripts/release-agent.ps1
@@ -757,9 +757,10 @@ to drive the child's desktop**.
 
 Notifications are native Windows toasts. SessionAgent emits them marked with the supported urgent
 scenario, high priority, and explicit reminder audio — the Windows-supported way to break through
-Focus Assist without changing the user's global setting. Its tray dashboard composes maintained WPF
-UI 4.3.0 controls (FluentWindow, Card, ProgressRing, InfoBar, Badge, SymbolIcon, menu, tray),
-follows the Windows theme and accent, and receives status through the process-validated pipe. It
+Focus Assist without changing the user's global setting. Its tray dashboard is an Avalonia 11 window
+in one solid light design (Cobalt Blue on a cool grey canvas, white cards - no dark mode, Mica,
+Acrylic or translucency; palette and tones in `src/Shared.Avalonia`, shared with setup), uses
+Avalonia's own `TrayIcon` and `NativeMenu`, and receives status through the process-validated pipe. It
 cannot edit or bypass rules; its only privileged action is the separately parent-authenticated
 removal flow. Do not build a custom widget toolkit here.
 
@@ -845,7 +846,7 @@ so a sign-out that never takes effect does not cost the child their tray agent f
 failure lasts). A session that cannot be asked counts as active: a child with an interface and a
 false report is a better failure than a child with none. **The child ending the session
 themselves looks the same** - signing out, restarting, or shutting down - and the service is told
-nothing, so the agent says it: WPF's `SessionEnding` makes it exit with
+nothing, so the agent says it: `SystemEvents.SessionEnding` makes it exit with
 `SessionAgentExitCodes.SessionEnded`, and the supervisor stands down until the session loses its
 user (at most a minute, so a cancelled shutdown gets its tray agent back). **A sign-out can also
 take longer than both windows** - a slow PC saving a game or unloading a profile has been seen
@@ -1155,6 +1156,20 @@ companion's query-log endpoints are therefore deliberately never called. See
   plain anchors, downloads) must go through `lib/paths.ts#appPath`; `next/link` and `next/navigation`
   prepend it themselves. `NEXT_PUBLIC_BASE_PATH` is baked in at image build time, so changing the
   prefix requires rebuilding the web image.
+- **The panel is one solid light design, the same Cobalt Blue on a cool grey canvas with white cards
+  as the tray window** - no dark mode, glass or translucency; the tokens (`--primary`, `--ink*`,
+  `--chart-*`) live in `app/globals.css`. Inter is **self-hosted** through
+  `@fontsource-variable/inter` imported in `app/layout.tsx`, never `next/font/google`: KidTime is
+  self-hosted, and a Google Fonts fetch would fail `next build` offline and phone home from every
+  Docker build. Data and mutations are TanStack Query (`QueryClientProvider` in
+  `components/providers.tsx`) over `lib/api-client.ts`, which is the browser's only way to the API -
+  it goes through the panel's proxy and `appPath`, and throws an `ApiError` whose message is fit to
+  show. A mutation reports with Sonner (`toast`), and tables are TanStack Table. Ctrl+K opens the
+  `cmdk` palette (`components/command-palette.tsx`) over `nav-items.ts` and the enrolled PCs. The
+  panel is an installable PWA through `app/manifest.ts` and `public/icon.svg`, with a collapsible
+  rail on desktop and a bottom tab bar on a phone (`PanelShell`); nothing is cached offline, so it
+  adds a home-screen icon and nothing else. `lib/api-client.ts` and `lib/preferences.ts` are client
+  code - server components keep using `lib/backend.ts`.
 - A toggle in the panel is a whole row, not a track beside a label: `SwitchField` (a settings row)
   and `SwitchOption` (a compact labelled one) in `components/ui/switch.tsx` render the text *inside*
   `Switch.Root`, so the control is the row and there is one click target rather than a 32×18 pixel
@@ -1181,10 +1196,11 @@ companion's query-log endpoints are therefore deliberately never called. See
 - Every string the controlled user can read lives in `AgentStrings` and must be implemented in
   both `EnglishAgentStrings` and `RussianAgentStrings`. `AgentStringsTests` walks the catalog by
   reflection and fails on a member that returns blank in either language.
-- **A XAML-wired event handler must tolerate its siblings not existing yet.** WPF raises
-  `ValueChanged` while `InitializeComponent` is still running - applying a `Slider`'s Minimum
-  coerces its value off zero - and fields declared later in the markup are still null at that
-  point. The exception escapes the window constructor, `AgentApplicationHost` never finishes, and
+- **A XAML-wired event handler must tolerate its siblings not existing yet.** A control can
+  raise `ValueChanged` while `InitializeComponent` is still running - applying a `Slider`'s
+  Minimum coerces its value off zero - and fields declared later in the markup are still null at
+  that point. (The status window subscribes in code after `InitializeComponent` for this reason.)
+  The exception escapes the window constructor, `AgentApplicationHost` never finishes, and
   the child is left with no tray icon, no screen-time window, and no notifications while
   enforcement carries on without them. Guard the handler; do not rely on attribute order.
 - **A device or application page reads Status, then Settings, and an application page puts its
@@ -1196,8 +1212,9 @@ companion's query-log endpoints are therefore deliberately never called. See
   limit actually in force, and for a PC the health tiles (`StatusTile`), each with the one line
   that says what it means or what to do, toned `ok`/`warn`/`bad` and linking to the fix when there
   is one. Settings holds the rest - the schedule card, the rule form, and removing the PC last.
-  **Every list and card that names a state reads it from `lib/status.ts`** (`NowBadge`), so the
-  dashboard, the devices list and the applications table never disagree with the page they link to.
+  **Every list and card that names a state reads it from `lib/status.ts`**, drawn by `NowBadge`,
+  `NowCard` and `StatusTile` in `components/status-ui.tsx`, so the dashboard, the devices list and
+  the applications table never disagree with the page they link to.
 - **The PC's rule form saves from a floating bar.** It is long and the page goes on below it, so
   `DeviceRuleEditor` tracks what has changed and shows **Save changes** and **Discard** at the foot
   of the window while anything has, and warns before leaving with unsaved changes. A rule that
@@ -1205,18 +1222,21 @@ companion's query-log endpoints are therefore deliberately never called. See
   under an edit in progress leaves the edit alone.
 - **A button that navigates is `<Button nativeButton={false} render={<Link … />}>`.** Base UI
   otherwise expects a native `<button>` and logs an error on every render.
-- **A schedule card shows; popups change.** `ScheduleCard` is the PC's or an application's daily
-  limit and schedule together - the two rules that hold every week, read as a parent says them,
-  "two hours, and only in the evening" - drawn read-only with the week as bars (`WeekView`), and
-  the special periods, which replace both, on a second tab. Changing the limit, adding a range (to
-  any set of days at once), editing a day, clearing the week, and adding, editing or removing a period each
-  happen in a popup that saves the moment it is confirmed, through `PUT .../limit`,
-  `PUT .../schedule` and `api/special-periods`. The card lives outside the PC's rule form, and that
+- **A schedule card shows; the grid and popups change.** `InteractiveScheduleCard` is the PC's or an
+  application's daily limit and schedule together - the two rules that hold every week, read as a
+  parent says them, "two hours, and only in the evening" - drawn as the week as bars (`WeekView`),
+  and the special periods, which replace both, on a second tab. The week is edited by painting it in
+  `ScheduleGrid`, a seven-day grid of half-hour cells where a drag fills or erases a rectangle; the
+  draft, the painting and the conversion to and from `WeeklySchedule` are `lib/schedule-model.ts`,
+  and nothing reaches the server until the parent presses **Save schedule** - the day popup and the
+  presets edit that draft, and closing the popup leaves the save waiting on the card. The
+  limit, and adding, editing or removing a period, each happen in a popup that saves the moment it
+  is confirmed, through `PUT .../limit`, `PUT .../schedule` and `api/special-periods`. The card lives outside the PC's rule form, and that
   form carries neither the limit nor the schedule any more - the rules endpoints no longer take a
   limit and keep the stored schedule when none is sent - so neither can overwrite the other's
-  unsaved state. An application has no rule form left: blocking it is a quick action. Emptying the last open day is refused in the day popup:
-  a week with no ranges at all means *no schedule*, open at any time, and that has to be asked
-  for by name with **Clear**.
+  unsaved state. An application has no rule form left: blocking it is a quick action. A week with no ranges at all means *no schedule*,
+  open at any time, so a draft that reaches it - by emptying the last day or by the **Clear
+  schedule** preset - says so in a warning on the card before it can be saved.
 - **Times of day are typed on a 24-hour clock, never through `<input type="time">`.** The native
   field draws the browser locale's clock, so a parent on an English-US browser was given AM/PM for
   a schedule the PC enforces in 24-hour time, and no attribute changes that.
@@ -1229,17 +1249,23 @@ companion's query-log endpoints are therefore deliberately never called. See
   `TimeExtensionPolicy` rather than in either UI. `components/ui/slider.tsx` wraps Base UI's parts
   (Root → Control → Track → Indicator + Thumb); the track needs an explicit height because the
   indicator inherits it, and the accessible name belongs on the thumb, not the root.
-- A parent-facing list filter that is remembered per browser reads localStorage through
+- Anything the panel remembers per browser - density, the collapsed rail, the auto-refresh
+  interval, **Show Microsoft apps**, the dashboard's widgets - is one validated object in
+  `lib/preferences.ts`, read with `usePreferences`, which reads localStorage through
   `useSyncExternalStore`, never through an effect that calls `setState` — the server render cannot
   see localStorage, and the lint rule that forbids the effect is there because the alternative is a
-  second render pass fighting the first. `components/application-list.tsx` is the pattern.
+  second render pass fighting the first. A stored value that is stale or hand-edited falls back to
+  its default rather than breaking the page. Presentation only: nothing here is sent anywhere or
+  read by a rule. A new remembered setting goes in that object, not in a second storage key.
 - **A page is named for everything on it.** The dashboard carries today *and* the week behind it,
   so it is called Dashboard rather than Today with a seven-day card sitting under the heading.
   Statistics is one PC at a time over 7, 14, or 30 days, and its filters are one row above
   everything they scope, so both charts and every number below read the same slice.
 - **There is no Settings page.** Every setting belongs to a PC or an application and lives on its
   page; what is installation-wide - who is signed in, signing out, a child waiting on an answer - is
-  in the header on every page (`AccountMenu`, and a link to Requests while any are pending).
+  in the frame on every page (`AccountMenu`, and a count on Requests while any are pending and on
+  Error log while any are unresolved). The panel's own preferences are the one exception to
+  "belongs to a PC", because they belong to the browser; they live in `AccountMenu` too.
 - **Charts are Recharts, in `components/charts/`, and they follow two colour rules.** One series
   wears the brand primary, because a second colour would mean a second thing and there isn't one;
   several wear `--chart-1` to `--chart-6` in the order they are declared, with everything past them

@@ -594,6 +594,75 @@ public sealed class RuleEvaluatorTests
             []));
     }
 
+    [Fact]
+    public void Day_overview_lists_todays_windows_by_start_in_the_device_clock()
+    {
+        // 12:00 UTC is 15:00 in Moscow, still Monday there.
+        var schedule = Schedule(
+            (DayOfWeek.Monday, "18:00", "21:30"),
+            (DayOfWeek.Monday, "08:00", "09:15"),
+            (DayOfWeek.Tuesday, "10:00", "11:00"));
+
+        var overview = RuleEvaluator.GetDayScheduleOverview(schedule, MondayNoonUtc, "Russian Standard Time");
+
+        Assert.True(overview.ConfiguredToday);
+        Assert.Equal(15 * 60, overview.NowMinuteOfDay);
+        Assert.Equal(["08:00–09:15", "18:00–21:30"], overview.TodayWindows);
+        Assert.Null(overview.SpecialPeriodName);
+        Assert.Null(overview.SpecialPeriodEndDate);
+    }
+
+    [Fact]
+    public void Day_overview_reads_the_active_special_period_instead_of_the_week()
+    {
+        var holiday = Holiday(
+            Schedule((DayOfWeek.Monday, "08:00", "09:00")),
+            new DateOnly(2026, 8, 20),
+            new DateOnly(2026, 8, 30),
+            EveryDay(("18:00", "22:00"), ("12:00", "15:00")));
+
+        var overview = RuleEvaluator.GetDayScheduleOverview(holiday, MondayNoonUtc, "UTC");
+
+        Assert.True(overview.ConfiguredToday);
+        Assert.Equal(12 * 60, overview.NowMinuteOfDay);
+        Assert.Equal(["12:00–15:00", "18:00–22:00"], overview.TodayWindows);
+        Assert.Equal("Holiday", overview.SpecialPeriodName);
+        Assert.Equal(new DateOnly(2026, 8, 30), overview.SpecialPeriodEndDate);
+    }
+
+    [Fact]
+    public void Day_overview_of_a_period_with_no_days_is_open_all_day()
+    {
+        var holiday = Holiday(
+            Schedule((DayOfWeek.Monday, "08:00", "09:00")),
+            new DateOnly(2026, 8, 24),
+            new DateOnly(2026, 8, 26),
+            []);
+
+        var overview = RuleEvaluator.GetDayScheduleOverview(holiday, MondayNoonUtc, "UTC");
+
+        Assert.False(overview.ConfiguredToday);
+        Assert.Empty(overview.TodayWindows);
+        Assert.Equal("Holiday", overview.SpecialPeriodName);
+    }
+
+    [Fact]
+    public void Day_overview_ignores_a_period_that_has_not_started()
+    {
+        var upcoming = Holiday(
+            Schedule((DayOfWeek.Monday, "08:00", "09:00")),
+            new DateOnly(2026, 8, 25),
+            new DateOnly(2026, 8, 30),
+            EveryDay(("18:00", "22:00")));
+
+        var overview = RuleEvaluator.GetDayScheduleOverview(upcoming, MondayNoonUtc, "UTC");
+
+        Assert.True(overview.ConfiguredToday);
+        Assert.Equal(["08:00–09:00"], overview.TodayWindows);
+        Assert.Null(overview.SpecialPeriodName);
+        Assert.Null(overview.SpecialPeriodEndDate);
+    }
+
     private static WeeklySchedule Holiday(
         WeeklySchedule regular,
         DateOnly start,
