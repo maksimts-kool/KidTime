@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AppWindow, BarChart3, Clock3, Flame, Gauge, Layers } from "lucide-react";
 import { backendFetch } from "@/lib/backend";
-import { busiestDay, changeAgainst, formatDayLabel, formatWeekday } from "@/lib/chart";
+import { busiestDay, changeAgainst, formatDayLabel, formatWeekday, statisticsRanges } from "@/lib/chart";
 import { formatDuration } from "@/lib/format";
 import type { DeviceStatistics, DeviceSummary } from "@/lib/types";
 import { ApplicationUsageTable } from "@/components/application-usage-table";
@@ -10,7 +10,7 @@ import { DailyUsageChart } from "@/components/charts/daily-usage-chart";
 import { EmptyDevices } from "@/components/empty-devices";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
-import { StatisticsFilters, statisticsRanges } from "@/components/statistics-filters";
+import { StatisticsFilters } from "@/components/statistics-filters";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 

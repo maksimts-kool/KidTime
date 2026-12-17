@@ -11,6 +11,13 @@ import type { DailyUsage } from "@/lib/types";
  * the value alone.
  */
 
+/**
+ * The stretches a household actually thinks in. Anything longer belongs in an export, not a page.
+ * Lives here rather than in the client filter component: a server component importing a value
+ * from a "use client" file receives a reference proxy, not the value.
+ */
+export const statisticsRanges = [7, 14, 30] as const;
+
 /** The categorical slots, in the order they were validated in. */
 export const seriesColors = [
   "var(--chart-1)",

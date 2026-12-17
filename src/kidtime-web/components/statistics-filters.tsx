@@ -3,11 +3,9 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { statisticsRanges } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 import { NativeSelect } from "@/components/ui/native-select";
-
-/** The stretches a household actually thinks in. Anything longer belongs in an export, not a page. */
-export const statisticsRanges = [7, 14, 30] as const;
 
 /**
  * The two filters that scope everything on the Statistics page: which PC, and how far back. Both
